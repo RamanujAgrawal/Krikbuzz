@@ -20,6 +20,7 @@ export interface Match {
   oversLimit: number;
   status: 'live' | 'completed' | 'upcoming';
   currentInnings: number;
+  cycle?: number;
   battingTeam: string;
   bowlingTeam: string;
   venue: string;
@@ -37,6 +38,7 @@ export interface BallEvent {
   id?: number;
   type: 'ball';
   matchId: string;
+  cycle?: number;
   seq: number;
   innings: number;
   over: number;

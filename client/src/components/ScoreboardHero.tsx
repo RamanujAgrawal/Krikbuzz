@@ -20,20 +20,28 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
   const inn1 = inningsList.find((i) => i.innings === 1);
   const inn2 = inningsList.find((i) => i.innings === 2);
 
-  const innBalls = balls.filter((b) => b.innings === scoreboard.innings);
+  const cycleBalls = balls.filter(
+    (b) => !match.cycle || !b.cycle || b.cycle === match.cycle
+  );
+  const innBalls = cycleBalls.filter((b) => b.innings === scoreboard.innings);
   const latestBall = innBalls[0];
   const displayOver = latestBall
     ? latestBall.over
     : Math.floor(scoreboard.legalBalls / 6) + 1;
-  const currentOverBalls = innBalls
-    .filter((b) => b.over === displayOver)
-    .slice()
-    .reverse();
+  const currentOverBalls: BallEvent[] = [];
+  for (const b of innBalls) {
+    if (b.over === displayOver) {
+      currentOverBalls.push(b);
+    } else {
+      break;
+    }
+  }
+  currentOverBalls.reverse();
 
   // Compute real runs per over for the current innings from stored balls
   const overMap = new Map<number, number>();
   let minSyncedOver = Infinity;
-  for (const b of balls) {
+  for (const b of cycleBalls) {
     if (b.innings === match.currentInnings) {
       overMap.set(b.over, (overMap.get(b.over) || 0) + b.totalRuns);
       if (b.over < minSyncedOver) minSyncedOver = b.over;
