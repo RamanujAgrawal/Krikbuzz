@@ -29,6 +29,8 @@ import type { ChatMessage, PredictionBucket, Role, User } from './types.js';
 
 // In-memory sliding window rate limiter for chat: 5 messages per 10 seconds per user+match
 const chatRateWindows = new Map<string, number[]>();
+// In-memory password reset codes (15-min TTL)
+const passwordResetCodes = new Map<string, { code: string; expiresAt: number }>();
 
 export function resetRateLimitsForTest(): void {
   chatRateWindows.clear();
@@ -136,6 +138,126 @@ export function createApp() {
   // Current user info
   app.get('/api/auth/me', requireAuth, (req: AuthRequest, res) => {
     res.json({ user: req.user });
+  });
+
+  // Auth: Forgot password (issues 6-digit reset code)
+  app.post('/api/auth/forgot-password', async (req, res) => {
+    try {
+      const { email } = req.body as { email?: string };
+      if (!email || !email.includes('@')) {
+        res.status(400).json({ error: 'Valid email is required' });
+        return;
+      }
+      const normalizedEmail = email.trim().toLowerCase();
+      const db = getDb();
+      const existing = await db.execute({
+        sql: 'SELECT id FROM users WHERE email = ?',
+        args: [normalizedEmail],
+      });
+      if (existing.rows.length === 0) {
+        res.status(404).json({ error: 'No account found with that email' });
+        return;
+      }
+
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      passwordResetCodes.set(normalizedEmail, {
+        code,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+      });
+
+      res.json({
+        ok: true,
+        message: 'Reset code generated (expires in 15 minutes).',
+        resetCode: code,
+      });
+    } catch (err) {
+      console.error('Forgot password error:', err);
+      res.status(500).json({ error: 'Failed to generate reset code' });
+    }
+  });
+
+  // Auth: Reset password with 6-digit code
+  app.post('/api/auth/reset-password', async (req, res) => {
+    try {
+      const { email, code, newPassword } = req.body as {
+        email?: string;
+        code?: string;
+        newPassword?: string;
+      };
+      if (!email || !code || !newPassword) {
+        res.status(400).json({ error: 'email, code, and newPassword are required' });
+        return;
+      }
+      if (newPassword.length < 4) {
+        res.status(400).json({ error: 'New password must be at least 4 characters' });
+        return;
+      }
+
+      const normalizedEmail = email.trim().toLowerCase();
+      const entry = passwordResetCodes.get(normalizedEmail);
+      if (!entry || entry.code !== code.trim() || Date.now() > entry.expiresAt) {
+        res.status(400).json({ error: 'Invalid or expired reset code' });
+        return;
+      }
+
+      const db = getDb();
+      const passwordHash = await bcrypt.hash(newPassword, 10);
+      await db.execute({
+        sql: 'UPDATE users SET password_hash = ? WHERE email = ?',
+        args: [passwordHash, normalizedEmail],
+      });
+      passwordResetCodes.delete(normalizedEmail);
+
+      res.json({ ok: true, message: 'Password updated successfully. You can now sign in.' });
+    } catch (err) {
+      console.error('Reset password error:', err);
+      res.status(500).json({ error: 'Failed to reset password' });
+    }
+  });
+
+  // Auth: Change existing password (authenticated)
+  app.post('/api/auth/change-password', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { currentPassword, newPassword } = req.body as {
+        currentPassword?: string;
+        newPassword?: string;
+      };
+      if (!currentPassword || !newPassword) {
+        res.status(400).json({ error: 'currentPassword and newPassword are required' });
+        return;
+      }
+      if (newPassword.length < 4) {
+        res.status(400).json({ error: 'New password must be at least 4 characters' });
+        return;
+      }
+
+      const db = getDb();
+      const result = await db.execute({
+        sql: 'SELECT password_hash FROM users WHERE id = ?',
+        args: [req.user!.id],
+      });
+      if (result.rows.length === 0) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+
+      const valid = await bcrypt.compare(currentPassword, String(result.rows[0].password_hash));
+      if (!valid) {
+        res.status(401).json({ error: 'Current password is incorrect' });
+        return;
+      }
+
+      const newHash = await bcrypt.hash(newPassword, 10);
+      await db.execute({
+        sql: 'UPDATE users SET password_hash = ? WHERE id = ?',
+        args: [newHash, req.user!.id],
+      });
+
+      res.json({ ok: true, message: 'Password changed successfully.' });
+    } catch (err) {
+      console.error('Change password error:', err);
+      res.status(500).json({ error: 'Failed to change password' });
+    }
   });
 
   // List matches (with live scoreboard summary & viewer count; limit completed to 10)

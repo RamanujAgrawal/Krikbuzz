@@ -135,7 +135,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-[#F5F7FA]">Real Live Matches</h2>
-          <span className="text-xs text-[#54D4E8] font-semibold">API.SH (Cricbuzz)</span>
         </div>
         {realLive.length === 0 ? (
           <div className="rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-5 text-xs text-[#A3ACBD]">

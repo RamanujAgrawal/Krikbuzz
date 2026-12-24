@@ -5,9 +5,8 @@ import { ScoreboardHero } from './components/ScoreboardHero';
 import { PlayerStatsPanel } from './components/PlayerStatsPanel';
 import { FeedTab } from './components/FeedTab';
 import { ScorecardTab } from './components/ScorecardTab';
-import { ChatTab } from './components/ChatTab';
 import { AskTab } from './components/AskTab';
-import { HomeView } from './components/HomeView';
+import { LandingPage } from './components/LandingPage';
 import { MatchesHub } from './components/MatchesHub';
 import { LeaderboardView } from './components/LeaderboardView';
 import { ProfileView } from './components/ProfileView';
@@ -24,11 +23,11 @@ import type {
   User,
 } from './types';
 
-type MatchTab = 'overview' | 'commentary' | 'scorecard' | 'chat' | 'ask';
+type MatchTab = 'overview' | 'commentary' | 'scorecard' | 'ask';
 type DesktopCentreTab = 'commentary' | 'scorecard';
 
 type RouteView =
-  | { kind: 'home' }
+  | { kind: 'landing'; section: 'home' | 'schedule' | 'about' }
   | { kind: 'matches' }
   | { kind: 'match'; matchId: string }
   | { kind: 'leaderboard' }
@@ -47,9 +46,11 @@ function parseRoute(pathname: string): RouteView {
   if (pathname === '/matches') return { kind: 'matches' };
   if (pathname === '/leaderboard') return { kind: 'leaderboard' };
   if (pathname === '/profile') return { kind: 'profile' };
+  if (pathname === '/schedule') return { kind: 'landing', section: 'schedule' };
+  if (pathname === '/about') return { kind: 'landing', section: 'about' };
   const matchPrefix = pathname.match(/^\/matches\/([^/]+)$/);
   if (matchPrefix) return { kind: 'match', matchId: matchPrefix[1] };
-  return { kind: 'home' };
+  return { kind: 'landing', section: 'home' };
 }
 
 export function App() {
@@ -150,7 +151,7 @@ export function App() {
         fetch('/api/matches'),
         fetch(`/api/matches/${matchId}`),
         fetch(`/api/matches/${matchId}/balls?since=0`),
-        fetch(`/api/matches/${matchId}/chat`),
+        route.kind === 'leaderboard' ? fetch(`/api/matches/${matchId}/chat`) : Promise.resolve(null),
         fetch(`/api/matches/${matchId}/leaderboard`),
         fetch(`/api/matches/${matchId}/summaries`),
       ]);
@@ -173,7 +174,7 @@ export function App() {
           lastSeqRef.current = bData.balls[bData.balls.length - 1].seq;
         }
       }
-      if (chatRes.ok) {
+      if (chatRes && chatRes.ok) {
         const cData = await chatRes.json();
         setMessages(cData.messages || []);
       }
@@ -190,7 +191,7 @@ export function App() {
     } finally {
       setLoading(false);
     }
-  }, [matchId]);
+  }, [matchId, route.kind]);
 
   useEffect(() => {
     setBalls([]);
@@ -354,22 +355,31 @@ export function App() {
     );
   }
 
+  if (route.kind === 'landing') {
+    return (
+      <LandingPage
+        matches={allMatches}
+        user={user}
+        initialSection={route.section}
+        onSelectMatch={(id) => navigate(`/matches/${id}`)}
+        onNavigate={navigate}
+      />
+    );
+  }
+
   const navPage: NavPage =
-    route.kind === 'home'
-      ? 'home'
-      : route.kind === 'matches'
-        ? 'matches'
-        : route.kind === 'leaderboard'
-          ? 'leaderboard'
-          : route.kind === 'profile'
-            ? 'profile'
-            : 'match';
+    route.kind === 'matches'
+      ? 'matches'
+      : route.kind === 'leaderboard'
+        ? 'leaderboard'
+        : route.kind === 'profile'
+          ? 'profile'
+          : 'match';
 
   const mobileMatchTabs: Array<{ id: MatchTab; label: string }> = [
     { id: 'overview', label: 'Overview' },
     { id: 'commentary', label: 'Commentary' },
     { id: 'scorecard', label: 'Scorecard' },
-    { id: 'chat', label: 'Chat' },
     { id: 'ask', label: 'Ask AI' },
   ];
 
@@ -391,11 +401,14 @@ export function App() {
     { id: 'profile', label: 'Profile', path: '/profile', icon: <UserIcon className="h-4 w-4" /> },
   ];
 
-  const activeTabletTab =
-    mobileTab === 'chat' || mobileTab === 'ask' ? 'overview' : mobileTab;
+  const activeTabletTab = mobileTab === 'ask' ? 'overview' : mobileTab;
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#101522] pb-20 lg:pb-8">
+    <div
+      className={`min-h-screen overflow-x-hidden bg-[#101522] ${
+        route.kind === 'match' ? 'pb-20 md:pb-0 md:h-screen md:flex md:flex-col md:overflow-hidden' : 'pb-20 lg:pb-8'
+      }`}
+    >
       <TopNavbar
         currentPage={navPage}
         wsStatus={wsStatus}
@@ -413,14 +426,6 @@ export function App() {
             Offline — serving last cached scorecard. Missed balls will sync automatically when reconnected.
           </div>
         </div>
-      )}
-
-      {route.kind === 'home' && (
-        <HomeView
-          matches={allMatches}
-          onSelectMatch={(id) => navigate(`/matches/${id}`)}
-          onNavigate={navigate}
-        />
       )}
 
       {route.kind === 'matches' && (
@@ -452,6 +457,7 @@ export function App() {
       {route.kind === 'profile' && (
         <ProfileView
           user={user}
+          token={token}
           myPredictions={myPredictions}
           leaderboard={leaderboard}
           onOpenAuth={() => navigate('/login')}
@@ -460,20 +466,22 @@ export function App() {
       )}
 
       {route.kind === 'match' && (
-        <main className="mx-auto max-w-7xl px-4 py-4 space-y-5">
-          {/* Cyan Scoreboard Hero + Desktop Over Chart */}
-          <ScoreboardHero matchState={matchState} balls={balls} />
+        <main className="mx-auto w-full max-w-7xl px-4 py-4 flex flex-col gap-4 md:flex-1 md:min-h-0">
+          {/* Fixed Top: Cyan Scoreboard Hero + Over-by-Over Runs Chart */}
+          <div className="shrink-0">
+            <ScoreboardHero matchState={matchState} balls={balls} />
+          </div>
 
-          {/* Desktop 3-Column Match Centre (>=1024px) */}
-          <div className="hidden lg:grid lg:grid-cols-12 lg:gap-5 items-start">
-            {/* Left Column: Players & Commentary Summary */}
-            <aside className="lg:col-span-3 space-y-4">
+          {/* Desktop 3-Column Match Centre (>=1024px): Fixed side panels, scrollable Commentary/Scorecard */}
+          <div className="hidden lg:grid lg:grid-cols-12 lg:gap-5 lg:flex-1 lg:min-h-0">
+            {/* Left Column (Fixed): Players & Innings Recap */}
+            <aside className="lg:col-span-3 lg:overflow-y-auto pr-1">
               <PlayerStatsPanel matchState={matchState} summaries={summaries} />
             </aside>
 
-            {/* Centre Column: Horizontal Pill Tabs + Ball-by-Ball / Predictions / Scorecard */}
-            <section className="lg:col-span-5 space-y-4">
-              <div className="flex flex-wrap gap-1.5 rounded-full border border-[#2B354B]/70 bg-[#171D2D] p-1">
+            {/* Centre Column: Fixed Pill Tabs + Scrollable Commentary/Scorecard */}
+            <section className="lg:col-span-5 flex flex-col min-h-0 gap-3">
+              <div className="shrink-0 flex flex-wrap gap-1.5 rounded-full border border-[#2B354B]/70 bg-[#171D2D] p-1">
                 {desktopCentreTabs.map((t) => (
                   <button
                     key={t.id}
@@ -490,29 +498,24 @@ export function App() {
                 ))}
               </div>
 
-              {desktopTab === 'commentary' && (
-                <FeedTab balls={balls} matchState={matchState} loading={loading} />
-              )}
-              {desktopTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
+              <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+                {desktopTab === 'commentary' && (
+                  <FeedTab balls={balls} matchState={matchState} loading={loading} />
+                )}
+                {desktopTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
+              </div>
             </section>
 
-            {/* Right Column: Fan Chat + Ask the Match AI */}
-            <aside className="lg:col-span-4 space-y-4">
-              <ChatTab
-                matchId={matchId}
-                messages={messages}
-                user={user}
-                token={token}
-                onOpenAuth={() => navigate('/login')}
-              />
+            {/* Right Column (Fixed): Krikbuzz AI */}
+            <aside className="lg:col-span-4 lg:overflow-y-auto">
               <AskTab matchId={matchId} />
             </aside>
           </div>
 
-          {/* Tablet Match Centre (768px - 1023px): 2-Column Layout */}
-          <div className="hidden md:grid lg:hidden md:grid-cols-12 md:gap-4 items-start">
-            <section className="md:col-span-7 space-y-4 min-w-0">
-              <div className="flex gap-1.5 rounded-full border border-[#2B354B]/70 bg-[#171D2D] p-1">
+          {/* Tablet Match Centre (768px - 1023px): Fixed Krikbuzz AI + Scrollable Commentary/Scorecard */}
+          <div className="hidden md:grid lg:hidden md:grid-cols-12 md:gap-4 md:flex-1 md:min-h-0">
+            <section className="md:col-span-7 flex flex-col min-h-0 gap-3">
+              <div className="shrink-0 flex gap-1.5 rounded-full border border-[#2B354B]/70 bg-[#171D2D] p-1">
                 {tabletLeftTabs.map((t) => (
                   <button
                     key={t.id}
@@ -529,26 +532,21 @@ export function App() {
                 ))}
               </div>
 
-              {activeTabletTab === 'overview' && (
-                <div className="space-y-4">
-                  <PlayerStatsPanel matchState={matchState} summaries={summaries} />
-                  <FeedTab balls={balls.slice(0, 8)} matchState={matchState} loading={loading} />
-                </div>
-              )}
-              {activeTabletTab === 'commentary' && (
-                <FeedTab balls={balls} matchState={matchState} loading={loading} />
-              )}
-              {activeTabletTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
+              <div className="flex-1 min-h-0 overflow-y-auto pr-1 pb-16">
+                {activeTabletTab === 'overview' && (
+                  <div className="space-y-4">
+                    <PlayerStatsPanel matchState={matchState} summaries={summaries} />
+                    <FeedTab balls={balls.slice(0, 8)} matchState={matchState} loading={loading} />
+                  </div>
+                )}
+                {activeTabletTab === 'commentary' && (
+                  <FeedTab balls={balls} matchState={matchState} loading={loading} />
+                )}
+                {activeTabletTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
+              </div>
             </section>
 
-            <aside className="md:col-span-5 space-y-4 min-w-0">
-              <ChatTab
-                matchId={matchId}
-                messages={messages}
-                user={user}
-                token={token}
-                onOpenAuth={() => navigate('/login')}
-              />
+            <aside className="md:col-span-5 md:overflow-y-auto pb-16">
               <AskTab matchId={matchId} />
             </aside>
           </div>
@@ -582,15 +580,6 @@ export function App() {
               <FeedTab balls={balls} matchState={matchState} loading={loading} />
             )}
             {mobileTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
-            {mobileTab === 'chat' && (
-              <ChatTab
-                matchId={matchId}
-                messages={messages}
-                user={user}
-                token={token}
-                onOpenAuth={() => navigate('/login')}
-              />
-            )}
             {mobileTab === 'ask' && <AskTab matchId={matchId} />}
           </div>
         </main>

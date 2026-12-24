@@ -1,9 +1,10 @@
-import React from 'react';
-import { LogOut, Shield, User as UserIcon } from 'lucide-react';
+import React, { useState } from 'react';
+import { KeyRound, Loader2, LogOut, Shield, User as UserIcon } from 'lucide-react';
 import type { LeaderboardEntry, PredictionRecord, User } from '../types';
 
 interface ProfileViewProps {
   user: User | null;
+  token: string | null;
   myPredictions: PredictionRecord[];
   leaderboard: LeaderboardEntry[];
   onOpenAuth: () => void;
@@ -12,11 +13,19 @@ interface ProfileViewProps {
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
+  token,
   myPredictions,
   leaderboard,
   onOpenAuth,
   onLogout,
 }) => {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPw, setChangingPw] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+
   if (!user) {
     return (
       <div className="mx-auto max-w-md px-4 py-12 text-center">
@@ -45,6 +54,50 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const accuracy = scored.length > 0 ? Math.round((exact / scored.length) * 100) : 0;
   const totalPoints = scored.reduce((s, p) => s + (p.points || 0), 0);
   const rankIdx = leaderboard.findIndex((e) => e.userId === user.id);
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+
+    if (!currentPassword || !newPassword) {
+      setPwError('Please fill in all password fields.');
+      return;
+    }
+    if (newPassword.length < 4) {
+      setPwError('New password must be at least 4 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('New passwords do not match.');
+      return;
+    }
+
+    setChangingPw(true);
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPwError(data.error || 'Failed to change password.');
+        return;
+      }
+      setPwSuccess('Password updated successfully.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch {
+      setPwError('Network error changing password.');
+    } finally {
+      setChangingPw(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-5">
@@ -90,6 +143,78 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <p className="text-[11px] text-[#A3ACBD]">Rank</p>
           </div>
         </div>
+      </section>
+
+      {/* Change Password */}
+      <section className="rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-5">
+        <div className="flex items-center gap-2 mb-3">
+          <KeyRound className="h-4 w-4 text-[#54D4E8]" />
+          <h2 className="text-sm font-bold text-[#F5F7FA]">Change Password</h2>
+        </div>
+
+        {pwError && (
+          <div role="alert" className="mb-3 rounded-xl border border-[#FF5B65]/40 bg-[#FF5B65]/10 px-3 py-2 text-xs text-red-200">
+            {pwError}
+          </div>
+        )}
+        {pwSuccess && (
+          <div role="status" className="mb-3 rounded-xl border border-[#B5F34D]/40 bg-[#B5F34D]/10 px-3 py-2 text-xs text-[#B5F34D]">
+            {pwSuccess}
+          </div>
+        )}
+
+        <form onSubmit={handleChangePassword} className="space-y-3">
+          <div>
+            <label htmlFor="profile-curr-pw" className="mb-1 block text-xs font-medium text-[#A3ACBD]">
+              Current Password
+            </label>
+            <input
+              id="profile-curr-pw"
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="••••••"
+              className="h-10 w-full rounded-xl border border-[#2B354B] bg-[#101522] px-3 text-xs text-[#F5F7FA] placeholder-slate-500 focus:border-[#54D4E8] focus:outline-none"
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="profile-new-pw" className="mb-1 block text-xs font-medium text-[#A3ACBD]">
+                New Password
+              </label>
+              <input
+                id="profile-new-pw"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••"
+                className="h-10 w-full rounded-xl border border-[#2B354B] bg-[#101522] px-3 text-xs text-[#F5F7FA] placeholder-slate-500 focus:border-[#54D4E8] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="profile-confirm-pw" className="mb-1 block text-xs font-medium text-[#A3ACBD]">
+                Confirm New Password
+              </label>
+              <input
+                id="profile-confirm-pw"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="••••••"
+                className="h-10 w-full rounded-xl border border-[#2B354B] bg-[#101522] px-3 text-xs text-[#F5F7FA] placeholder-slate-500 focus:border-[#54D4E8] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={changingPw}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#B5F34D] px-5 text-xs font-black text-[#101522] transition hover:brightness-110 disabled:opacity-60"
+          >
+            {changingPw ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Update Password'}
+          </button>
+        </form>
       </section>
 
       <section className="rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-5">

@@ -65,6 +65,39 @@ describe('Krikbuzz Live Contract Tests', () => {
     adminToken = adminLogin.body.token;
   });
 
+  it('Auth supports forgot-password, reset-password, and change-password', async () => {
+    const forgotRes = await request(baseUrl)
+      .post('/api/auth/forgot-password')
+      .send({ email: 'newfan@example.com' });
+    expect(forgotRes.status).toBe(200);
+    expect(forgotRes.body.resetCode).toBeTruthy();
+
+    const resetRes = await request(baseUrl)
+      .post('/api/auth/reset-password')
+      .send({
+        email: 'newfan@example.com',
+        code: forgotRes.body.resetCode,
+        newPassword: 'newpassword1',
+      });
+    expect(resetRes.status).toBe(200);
+
+    const loginNew = await request(baseUrl)
+      .post('/api/auth/login')
+      .send({ email: 'newfan@example.com', password: 'newpassword1' });
+    expect(loginNew.status).toBe(200);
+
+    const changeRes = await request(baseUrl)
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${loginNew.body.token}`)
+      .send({ currentPassword: 'newpassword1', newPassword: 'password123' });
+    expect(changeRes.status).toBe(200);
+
+    const loginFinal = await request(baseUrl)
+      .post('/api/auth/login')
+      .send({ email: 'newfan@example.com', password: 'password123' });
+    expect(loginFinal.status).toBe(200);
+  });
+
   it('POST /api/matches/:id/simulate is admin-only', async () => {
     const unauth = await request(baseUrl).post('/api/matches/demo/simulate');
     expect(unauth.status).toBe(401);
