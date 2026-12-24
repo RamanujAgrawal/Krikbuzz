@@ -364,6 +364,13 @@ export function App() {
     { id: 'ask', label: 'Ask AI' },
   ];
 
+  const tabletLeftTabs: Array<{ id: 'overview' | 'commentary' | 'predictions' | 'scorecard'; label: string }> = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'commentary', label: 'Commentary' },
+    { id: 'predictions', label: 'Predictions' },
+    { id: 'scorecard', label: 'Scorecard' },
+  ];
+
   const desktopCentreTabs: Array<{ id: DesktopCentreTab; label: string }> = [
     { id: 'commentary', label: 'Commentary' },
     { id: 'predictions', label: 'Predictions' },
@@ -377,8 +384,11 @@ export function App() {
     { id: 'profile', label: 'Profile', path: '/profile', icon: <UserIcon className="h-4 w-4" /> },
   ];
 
+  const activeTabletTab =
+    mobileTab === 'chat' || mobileTab === 'ask' ? 'overview' : mobileTab;
+
   return (
-    <div className="min-h-screen bg-[#101522] pb-20 md:pb-8">
+    <div className="min-h-screen overflow-x-hidden bg-[#101522] pb-20 lg:pb-8">
       <TopNavbar
         currentPage={navPage}
         wsStatus={wsStatus}
@@ -491,8 +501,63 @@ export function App() {
             </aside>
           </div>
 
-          {/* Mobile / Tablet Match Centre (<1024px) */}
-          <div className="lg:hidden space-y-4">
+          {/* Tablet Match Centre (768px - 1023px): 2-Column Layout */}
+          <div className="hidden md:grid lg:hidden md:grid-cols-12 md:gap-4 items-start">
+            <section className="md:col-span-7 space-y-4 min-w-0">
+              <div className="flex gap-1.5 rounded-full border border-[#2B354B]/70 bg-[#171D2D] p-1">
+                {tabletLeftTabs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setMobileTab(t.id)}
+                    className={`flex-1 rounded-full py-2 text-xs font-bold transition ${
+                      activeTabletTab === t.id
+                        ? 'bg-[#B5F34D] text-[#101522]'
+                        : 'text-[#A3ACBD] hover:text-[#F5F7FA]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {activeTabletTab === 'overview' && (
+                <div className="space-y-4">
+                  <PlayerStatsPanel matchState={matchState} summaries={summaries} />
+                  <FeedTab balls={balls.slice(0, 8)} matchState={matchState} loading={loading} />
+                </div>
+              )}
+              {activeTabletTab === 'commentary' && (
+                <FeedTab balls={balls} matchState={matchState} loading={loading} />
+              )}
+              {activeTabletTab === 'predictions' && (
+                <PredictTab
+                  matchState={matchState}
+                  myPredictions={myPredictions}
+                  leaderboard={leaderboard}
+                  user={user}
+                  token={token}
+                  onOpenAuth={() => navigate('/login')}
+                  onPredictionSubmitted={() => void fetchMyPredictions(token)}
+                />
+              )}
+              {activeTabletTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
+            </section>
+
+            <aside className="md:col-span-5 space-y-4 min-w-0">
+              <ChatTab
+                matchId={matchId}
+                messages={messages}
+                user={user}
+                token={token}
+                onOpenAuth={() => navigate('/login')}
+              />
+              <AskTab matchId={matchId} />
+            </aside>
+          </div>
+
+          {/* Mobile Match Centre (<768px) */}
+          <div className="md:hidden space-y-4">
             <div className="flex gap-1.5 overflow-x-auto pb-1">
               {mobileMatchTabs.map((t) => (
                 <button
@@ -545,10 +610,10 @@ export function App() {
         </main>
       )}
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile & Tablet Bottom Navigation (<1024px) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 border-t border-[#2B354B] bg-[#101522]/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-[#2B354B] bg-[#101522]/95 backdrop-blur-md lg:hidden"
       >
         <div className="grid grid-cols-4">
           {bottomNavItems.map((item) => {

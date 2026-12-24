@@ -36,11 +36,11 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
   const maxOverRuns = Math.max(12, ...overBars.map((o) => o.runs));
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="grid gap-4 md:grid-cols-12">
       {/* Cyan Gradient Scoreboard */}
       <section
         aria-label="Live match scoreboard"
-        className="lg:col-span-7 scoreboard-gradient rounded-[20px] p-4 sm:p-5 text-[#101522] shadow-xl"
+        className="md:col-span-7 scoreboard-gradient rounded-[20px] p-4 sm:p-5 text-[#101522] shadow-xl min-w-0"
       >
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5B65] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
@@ -149,10 +149,10 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
         </div>
       </section>
 
-      {/* Desktop: Real Over-by-Over Runs Chart */}
+      {/* Tablet & Desktop: Real Over-by-Over Runs Chart */}
       <section
         aria-label="Runs per over chart"
-        className="hidden lg:flex lg:col-span-5 flex-col justify-between rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-5"
+        className="hidden md:flex md:col-span-5 flex-col justify-between rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-4 lg:p-5 min-w-0"
       >
         <div className="flex items-center justify-between">
           <div>

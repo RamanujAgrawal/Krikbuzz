@@ -34,23 +34,23 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#2B354B]/70 bg-[#101522]/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:px-4">
         {/* Wordmark */}
         <button
           type="button"
           onClick={() => onNavigate('/')}
-          className="flex items-center gap-1.5 text-left focus:outline-none"
+          className="flex shrink-0 items-center gap-1.5 text-left focus:outline-none"
         >
-          <span className="text-base font-black tracking-tight text-[#F5F7FA] sm:text-lg">
+          <span className="text-sm font-black tracking-tight text-[#F5F7FA] sm:text-lg">
             KRIKBUZZ
           </span>
-          <span className="rounded-md bg-[#B5F34D] px-1.5 py-0.5 text-[11px] font-black tracking-wider text-[#101522]">
+          <span className="rounded-md bg-[#B5F34D] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#101522] sm:text-[11px]">
             LIVE
           </span>
         </button>
 
-        {/* Desktop Nav Links */}
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
+        {/* Desktop Nav Links (>= 1024px so tablet never clips) */}
+        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1">
           {links.map((l) => {
             const active =
               currentPage === l.id || (currentPage === 'match' && l.id === 'matches');
@@ -73,7 +73,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         </nav>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* WS Health Pill */}
           {wsStatus === 'connected' && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B5F34D]/30 bg-[#B5F34D]/10 px-2.5 py-1 text-[11px] font-semibold text-[#B5F34D]">
@@ -119,14 +119,15 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           )}
 
           {user ? (
-            <div className="hidden sm:flex items-center gap-2 rounded-full border border-[#2B354B] bg-[#171D2D] px-3 py-1">
-              <span className="text-xs font-medium text-[#F5F7FA] max-w-[90px] truncate">
+            <div className="flex items-center gap-1.5 rounded-full border border-[#2B354B] bg-[#171D2D] px-2.5 py-1">
+              <span className="hidden sm:inline text-xs font-medium text-[#F5F7FA] max-w-[84px] truncate">
                 {user.name}
               </span>
               <button
                 type="button"
                 onClick={onLogout}
                 aria-label="Log out"
+                title={`Sign out (${user.name})`}
                 className="text-[#A3ACBD] hover:text-[#FF5B65]"
               >
                 <LogOut className="h-3.5 w-3.5" />
