@@ -91,10 +91,10 @@ export const FeedTab: React.FC<FeedTabProps> = ({ balls, matchState, loading }) 
               badge = '4';
               badgeClass = 'bg-[#54D4E8] text-[#101522] border-[#54D4E8]';
             } else if (ball.extraType === 'wide') {
-              badge = 'Wd';
+              badge = ball.extras > 1 ? `${ball.extras}WD` : 'WD';
               badgeClass = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
             } else if (ball.extraType === 'noball') {
-              badge = 'Nb';
+              badge = 'NB';
               badgeClass = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
             }
 

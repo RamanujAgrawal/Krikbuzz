@@ -20,7 +20,15 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
   const inn1 = inningsList.find((i) => i.innings === 1);
   const inn2 = inningsList.find((i) => i.innings === 2);
 
-  const lastSix = balls.slice(0, 6).reverse();
+  const innBalls = balls.filter((b) => b.innings === scoreboard.innings);
+  const latestBall = innBalls[0];
+  const displayOver = latestBall
+    ? latestBall.over
+    : Math.floor(scoreboard.legalBalls / 6) + 1;
+  const currentOverBalls = innBalls
+    .filter((b) => b.over === displayOver)
+    .slice()
+    .reverse();
 
   // Compute real runs per over for the current innings from stored balls
   const overMap = new Map<number, number>();
@@ -121,16 +129,22 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
           </div>
 
           <div>
-            <span className="block text-[10px] font-bold uppercase text-[#101522]/65 text-right mb-1">
-              Last 6 Balls
+            <span className="block text-[10px] font-bold uppercase text-[#101522]/65 text-right mb-1 tabular-nums">
+              Over {displayOver}
             </span>
-            <div className="flex items-center gap-1" aria-label="Last 6 deliveries">
-              {lastSix.map((b) => {
+            <div className="flex flex-wrap items-center justify-end gap-1" aria-label={`Over ${displayOver} deliveries`}>
+              {currentOverBalls.map((b) => {
                 let label = String(b.totalRuns);
                 let style = 'bg-[#101522] text-[#F5F7FA]';
                 if (b.isWicket) {
                   label = 'W';
                   style = 'bg-[#FF5B65] text-white font-black';
+                } else if (b.extraType === 'wide') {
+                  label = b.extras > 1 ? `${b.extras}WD` : 'WD';
+                  style = 'bg-[#101522] text-[#72CDEB] font-bold';
+                } else if (b.extraType === 'noball') {
+                  label = b.totalRuns > 1 ? `${b.totalRuns}NB` : 'NB';
+                  style = 'bg-[#101522] text-[#72CDEB] font-bold';
                 } else if (b.runsOffBat === 6) {
                   label = '6';
                   style = 'bg-[#B5F34D] text-[#101522] font-black';
@@ -143,7 +157,7 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
                 return (
                   <span
                     key={b.seq}
-                    className={`flex h-6 min-w-[24px] items-center justify-center rounded-full px-1 text-[11px] tabular-nums ${style}`}
+                    className={`flex h-6 min-w-[24px] items-center justify-center rounded-full px-1.5 text-[11px] tabular-nums ${style}`}
                   >
                     {label}
                   </span>

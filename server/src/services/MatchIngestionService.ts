@@ -5,6 +5,8 @@ import type {
   ProviderCommentaryItem,
 } from '../providers/CricketProvider.js';
 import { ApiShCricbuzzProvider } from '../providers/ApiShCricbuzzProvider.js';
+import { computeMatchState } from '../matchEngine.js';
+import { wsHub } from '../wsHub.js';
 import { ballEventService } from './BallEventService.js';
 import { setInningsSummaryCache, setScorecardCache } from './scorecardCache.js';
 
@@ -199,6 +201,16 @@ export class MatchIngestionService {
                 });
                 if (!res.deduplicated) {
                   newBallsCount++;
+                }
+              }
+              if (m.status === 'live') {
+                const updatedState = await computeMatchState(internalId);
+                if (updatedState) {
+                  await wsHub.broadcast(internalId, {
+                    type: 'scoreboard',
+                    matchId: internalId,
+                    state: updatedState,
+                  });
                 }
               }
             }

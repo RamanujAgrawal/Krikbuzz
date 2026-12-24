@@ -201,44 +201,50 @@ function parseRunsAndExtrasFromText(
   text: string,
   events: string[]
 ): { runsOffBat: number; extras: number; extraType: ExtraType; isLegal: boolean; isWicket: boolean } {
-  const lower = text.toLowerCase();
   const eventsLower = events.map((e) => e.toLowerCase());
-  const isWicket = eventsLower.includes('wicket') || /\bout\b/.test(lower);
+  // Cricbuzz format: "Bowler to Batter, <outcome>, <commentary prose>"
+  // Parse only the outcome clause so prose like "wide yorker" isn't misread as a wide ball.
+  const afterTo = text.includes(',') ? text.slice(text.indexOf(',') + 1) : text;
+  const outcomeClause = afterTo.split(',')[0].split(' - ')[0].toLowerCase().trim();
+
+  const isWicket = eventsLower.includes('wicket') || /\bout\b/.test(outcomeClause);
 
   let extraType: ExtraType = null;
   let isLegal = true;
   let extras = 0;
 
-  if (/\bwide\b|\bwd\b/.test(lower)) {
+  if (eventsLower.includes('wide') || /\bwide(s)?\b/.test(outcomeClause)) {
     extraType = 'wide';
     isLegal = false;
-    extras = 1;
-  } else if (/\bno ball\b|\bno-ball\b|\bnb\b/.test(lower)) {
+    const m = outcomeClause.match(/\b(\d+)\s+wides?\b/);
+    extras = m ? parseInt(m[1], 10) : 1;
+  } else if (
+    eventsLower.includes('no-ball') ||
+    eventsLower.includes('noball') ||
+    /\bno[\s-]?ball\b/.test(outcomeClause)
+  ) {
     extraType = 'noball';
     isLegal = false;
     extras = 1;
-  } else if (/\bleg bye\b|\bleg-bye\b/.test(lower)) {
+  } else if (eventsLower.includes('leg-bye') || /\bleg[\s-]?bye(s)?\b/.test(outcomeClause)) {
     extraType = 'legbye';
-    extras = 1;
-  } else if (/\bbye\b/.test(lower)) {
+    const m = outcomeClause.match(/\b(\d+)\s+leg[\s-]?byes?\b/);
+    extras = m ? parseInt(m[1], 10) : 1;
+  } else if (eventsLower.includes('bye') || /\bbye(s)?\b/.test(outcomeClause)) {
     extraType = 'bye';
-    extras = 1;
+    const m = outcomeClause.match(/\b(\d+)\s+byes?\b/);
+    extras = m ? parseInt(m[1], 10) : 1;
   }
 
   let runsOffBat = 0;
-  if (eventsLower.includes('six') || /\bsix\b/.test(lower)) {
+  if (eventsLower.includes('six') || /\bsix\b/.test(outcomeClause)) {
     runsOffBat = 6;
-  } else if (eventsLower.includes('four') || /\bfour\b/.test(lower)) {
+  } else if (eventsLower.includes('four') || /\bfour\b/.test(outcomeClause)) {
     runsOffBat = 4;
-  } else {
-    const m = lower.match(/\b([1-5])\s+runs?\b/);
+  } else if (extraType !== 'wide' && extraType !== 'bye' && extraType !== 'legbye') {
+    const m = outcomeClause.match(/\b([1-6])\s+runs?\b/);
     if (m) {
-      const n = parseInt(m[1], 10);
-      if (extraType === 'wide' || extraType === 'bye' || extraType === 'legbye') {
-        extras = n;
-      } else {
-        runsOffBat = n;
-      }
+      runsOffBat = parseInt(m[1], 10);
     }
   }
 
