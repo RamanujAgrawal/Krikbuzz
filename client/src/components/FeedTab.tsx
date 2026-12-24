@@ -26,31 +26,37 @@ export const FeedTab: React.FC<FeedTabProps> = ({ balls, matchState, loading }) 
     string,
     { runs: number; wickets: number; cumRuns: number; cumWickets: number }
   >();
-  // Balls are newest-first; iterate chronologically to compute accurate cumulative scores per over
-  const chronological = balls.slice().reverse();
-  let runningRuns = 0;
-  let runningWickets = 0;
-  let currentInn = chronological[0]?.innings ?? 1;
-  for (const b of chronological) {
-    if (b.innings !== currentInn) {
-      currentInn = b.innings;
-      runningRuns = 0;
-      runningWickets = 0;
-    }
-    runningRuns += b.totalRuns;
-    if (b.isWicket) runningWickets += 1;
+  // Balls are newest-first; anchor from authoritative scoreboard.runs/wickets for current innings
+  // and subtract backwards so End-of-Over totals are exact even if earlier overs weren't in /commentary.
+  const currentInn = matchState?.scoreboard.innings ?? balls[0]?.innings ?? 1;
+  let backRuns = matchState?.scoreboard.runs ?? 0;
+  let backWickets = matchState?.scoreboard.wickets ?? 0;
+
+  // Group runs & wickets per over
+  const overOrder: string[] = [];
+  for (const b of balls) {
     const key = `${b.innings}-${b.over}`;
-    const prev = overSummaries.get(key) || {
-      runs: 0,
-      wickets: 0,
-      cumRuns: runningRuns,
-      cumWickets: runningWickets,
-    };
-    prev.runs += b.totalRuns;
-    if (b.isWicket) prev.wickets += 1;
-    prev.cumRuns = runningRuns;
-    prev.cumWickets = runningWickets;
-    overSummaries.set(key, prev);
+    if (!overSummaries.has(key)) {
+      overSummaries.set(key, { runs: 0, wickets: 0, cumRuns: 0, cumWickets: 0 });
+      overOrder.push(key);
+    }
+    const st = overSummaries.get(key)!;
+    st.runs += b.totalRuns;
+    if (b.isWicket) st.wickets += 1;
+  }
+
+  for (const key of overOrder) {
+    const inn = parseInt(key.split('-')[0], 10);
+    const st = overSummaries.get(key)!;
+    if (inn === currentInn) {
+      st.cumRuns = Math.max(0, backRuns);
+      st.cumWickets = Math.max(0, backWickets);
+      backRuns -= st.runs;
+      backWickets -= st.wickets;
+    } else {
+      st.cumRuns = st.runs;
+      st.cumWickets = st.wickets;
+    }
   }
 
   const filteredBalls = balls.filter((b) => {
