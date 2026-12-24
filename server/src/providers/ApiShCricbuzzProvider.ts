@@ -364,7 +364,10 @@ export class ApiShCricbuzzProvider implements CricketProvider {
     return Array.from(seen.values());
   }
 
-  async fetchMatchDetails(externalId: string): Promise<NormalizedMatchDetail | null> {
+  async fetchMatchDetails(
+    externalId: string,
+    options?: { backfill?: boolean }
+  ): Promise<NormalizedMatchDetail | null> {
     const [scorecardRes, commRes] = await Promise.all([
       this.requestJson<{
         header?: ApiShMatchRaw;
@@ -398,9 +401,11 @@ export class ApiShCricbuzzProvider implements CricketProvider {
           }>;
         }>;
       }>(`/scorecard?match_id=${encodeURIComponent(externalId)}`).catch(() => null),
-      this.requestJson<{ header?: ApiShMatchRaw; items?: ApiShCommentaryRaw[] }>(
-        `/commentary?match_id=${encodeURIComponent(externalId)}`
-      ).catch(() => null),
+      this.requestJson<{
+        header?: ApiShMatchRaw;
+        items?: ApiShCommentaryRaw[];
+        next_cursor?: string | null;
+      }>(`/commentary?match_id=${encodeURIComponent(externalId)}`).catch(() => null),
     ]);
 
     if (!scorecardRes && !commRes) {
@@ -461,7 +466,27 @@ export class ApiShCricbuzzProvider implements CricketProvider {
         economy: Number(bw.economy || 0),
       }));
 
-    const rawComm: ApiShCommentaryRaw[] = commRes?.items || [];
+    const rawComm: ApiShCommentaryRaw[] = [...(commRes?.items || [])];
+
+    // If backfilling a live match, follow next_cursor (up to 6 pages) to fetch earlier overs
+    if (options?.backfill && commRes?.next_cursor) {
+      let cursor: string | null | undefined = commRes.next_cursor;
+      let pages = 1;
+      while (cursor && pages < 6) {
+        pages++;
+        const page: { items?: ApiShCommentaryRaw[]; next_cursor?: string | null } | null =
+          await this.requestJson<{
+            items?: ApiShCommentaryRaw[];
+            next_cursor?: string | null;
+          }>(
+            `/commentary?match_id=${encodeURIComponent(externalId)}&cursor=${encodeURIComponent(cursor)}`
+          ).catch(() => null);
+        if (!page?.items || page.items.length === 0) break;
+        rawComm.push(...page.items);
+        cursor = page.next_cursor;
+      }
+    }
+
     const deliveries: NormalizedDelivery[] = [];
     const providerCommentary: ProviderCommentaryItem[] = [];
 

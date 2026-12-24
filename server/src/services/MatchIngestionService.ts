@@ -166,7 +166,17 @@ export class MatchIngestionService {
 
         if (shouldFetchDetails) {
           try {
-            const detail = await this.provider.fetchMatchDetails(m.externalId);
+            let needsBackfill = false;
+            if (m.status === 'live') {
+              const ov1Check = await db.execute({
+                sql: 'SELECT COUNT(*) AS cnt FROM balls WHERE match_id = ? AND over_num = 1',
+                args: [internalId],
+              });
+              needsBackfill = Number(ov1Check.rows[0].cnt) === 0;
+            }
+            const detail = await this.provider.fetchMatchDetails(m.externalId, {
+              backfill: needsBackfill,
+            });
             if (detail) {
               await this.upsertMatch(detail.match);
               if (detail.match.inningsScores && detail.match.inningsScores.length > 0) {

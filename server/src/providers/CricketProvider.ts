@@ -60,5 +60,8 @@ export interface CricketProvider {
   isConfigured(): boolean;
   getRequestCount(): number;
   fetchMatches(): Promise<NormalizedMatch[]>;
-  fetchMatchDetails(externalId: string): Promise<NormalizedMatchDetail | null>;
+  fetchMatchDetails(
+    externalId: string,
+    options?: { backfill?: boolean }
+  ): Promise<NormalizedMatchDetail | null>;
 }

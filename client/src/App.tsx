@@ -160,7 +160,7 @@ export function App() {
       }
       if (ballsRes.ok) {
         const bData = (await ballsRes.json()) as { balls: BallEvent[] };
-        const reversed = [...bData.balls].reverse().slice(0, 100);
+        const reversed = [...bData.balls].reverse().slice(0, 300);
         setBalls(reversed);
         localStorage.setItem(CACHE_BALLS_KEY, JSON.stringify(reversed));
         if (bData.balls.length > 0) {
@@ -229,7 +229,7 @@ export function App() {
             }
             setBalls((prev) => {
               if (prev.some((b) => b.seq === ball.seq)) return prev;
-              const next = [ball, ...prev].slice(0, 100);
+              const next = [ball, ...prev].slice(0, 300);
               try {
                 localStorage.setItem(CACHE_BALLS_KEY, JSON.stringify(next));
               } catch {
