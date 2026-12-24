@@ -22,12 +22,34 @@ export const FeedTab: React.FC<FeedTabProps> = ({ balls, matchState, loading }) 
     );
   }
 
-  const overSummaries = new Map<string, { runs: number; wickets: number }>();
-  for (const b of balls) {
+  const overSummaries = new Map<
+    string,
+    { runs: number; wickets: number; cumRuns: number; cumWickets: number }
+  >();
+  // Balls are newest-first; iterate chronologically to compute accurate cumulative scores per over
+  const chronological = balls.slice().reverse();
+  let runningRuns = 0;
+  let runningWickets = 0;
+  let currentInn = chronological[0]?.innings ?? 1;
+  for (const b of chronological) {
+    if (b.innings !== currentInn) {
+      currentInn = b.innings;
+      runningRuns = 0;
+      runningWickets = 0;
+    }
+    runningRuns += b.totalRuns;
+    if (b.isWicket) runningWickets += 1;
     const key = `${b.innings}-${b.over}`;
-    const prev = overSummaries.get(key) || { runs: 0, wickets: 0 };
+    const prev = overSummaries.get(key) || {
+      runs: 0,
+      wickets: 0,
+      cumRuns: runningRuns,
+      cumWickets: runningWickets,
+    };
     prev.runs += b.totalRuns;
     if (b.isWicket) prev.wickets += 1;
+    prev.cumRuns = runningRuns;
+    prev.cumWickets = runningWickets;
     overSummaries.set(key, prev);
   }
 
@@ -110,7 +132,7 @@ export const FeedTab: React.FC<FeedTabProps> = ({ balls, matchState, loading }) 
                     </span>
                     {matchState && (
                       <span className="text-[#54D4E8]">
-                        {teamShort} {matchState.scoreboard.runs}/{matchState.scoreboard.wickets}
+                        {teamShort} {ovStats.cumRuns}/{ovStats.cumWickets}
                       </span>
                     )}
                   </div>

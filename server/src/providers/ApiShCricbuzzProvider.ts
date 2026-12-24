@@ -271,13 +271,15 @@ export function normalizeApiShDelivery(item: ApiShCommentaryRaw): NormalizedDeli
     (item.inningsId && item.inningsId >= 1 ? item.inningsId : null) ??
     1;
 
-  const extId = String(
-    item.commId ?? item.id ?? item.timestamp ?? `${innings}-${parsedOver.over}.${parsedOver.ballInOver}`
-  );
-
   const text = item.text || item.commText || '';
   const events = item.events || (item.event ? [item.event] : []);
   const parsed = parseRunsAndExtrasFromText(text, events);
+
+  const extId = String(
+    item.commId ??
+      item.id ??
+      `${innings}-${parsedOver.over}.${parsedOver.ballInOver}-${parsed.extraType || 'legal'}`
+  );
 
   const isWicket = Boolean(item.isWicket ?? parsed.isWicket);
   const runsOffBat = typeof item.runs === 'number' ? item.runs : parsed.runsOffBat;
