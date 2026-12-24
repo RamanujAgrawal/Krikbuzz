@@ -32,15 +32,25 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
 
   // Compute real runs per over for the current innings from stored balls
   const overMap = new Map<number, number>();
+  let minSyncedOver = Infinity;
   for (const b of balls) {
     if (b.innings === match.currentInnings) {
       overMap.set(b.over, (overMap.get(b.over) || 0) + b.totalRuns);
+      if (b.over < minSyncedOver) minSyncedOver = b.over;
     }
   }
-  const overBars = Array.from({ length: match.oversLimit }, (_, i) => ({
-    over: i + 1,
-    runs: overMap.get(i + 1) || 0,
-  }));
+  const currentOverNum = Math.floor(scoreboard.legalBalls / 6) + 1;
+  const totalOversToShow = Math.max(currentOverNum, Math.min(match.oversLimit, 6));
+  const overBars = Array.from({ length: totalOversToShow }, (_, i) => {
+    const overNum = i + 1;
+    const hasBalls = overMap.has(overNum);
+    const missingEarlier = !hasBalls && overNum < minSyncedOver && scoreboard.runs > 0;
+    return {
+      over: overNum,
+      runs: overMap.get(overNum) || 0,
+      missingEarlier,
+    };
+  });
   const maxOverRuns = Math.max(12, ...overBars.map((o) => o.runs));
 
   return (
@@ -185,30 +195,44 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
           </span>
         </div>
 
-        <div className="mt-4 flex h-28 items-end gap-3 px-2">
-          {overBars.map((bar) => {
-            const pct = Math.max(8, Math.round((bar.runs / maxOverRuns) * 100));
-            return (
-              <div key={bar.over} className="flex flex-1 flex-col items-center gap-1.5 h-full justify-end">
-                <span className="text-[11px] font-bold text-[#F5F7FA] tabular-nums">
-                  {bar.runs}
-                </span>
-                <div className="w-full flex-1 flex items-end">
-                  <div
-                    style={{ height: `${pct}%` }}
-                    className={`w-full rounded-t-lg transition-all duration-300 ${
-                      bar.runs >= 11
-                        ? 'bg-gradient-to-t from-[#B5F34D]/60 to-[#B5F34D]'
-                        : 'bg-gradient-to-t from-[#54D4E8]/40 to-[#54D4E8]'
-                    }`}
-                  />
+        <div className="mt-4 overflow-x-auto pb-1">
+          <div className="flex h-28 min-w-full w-max items-end gap-2.5 px-1">
+            {overBars.map((bar) => {
+              const pct = bar.missingEarlier
+                ? 8
+                : Math.max(8, Math.round((bar.runs / maxOverRuns) * 100));
+              return (
+                <div
+                  key={bar.over}
+                  title={
+                    bar.missingEarlier
+                      ? `Over ${bar.over}: earlier over outside live 20-ball window`
+                      : `Over ${bar.over}: ${bar.runs} runs`
+                  }
+                  className="flex w-8 shrink-0 flex-col items-center gap-1.5 h-full justify-end"
+                >
+                  <span className="text-[11px] font-bold text-[#F5F7FA] tabular-nums">
+                    {bar.missingEarlier ? '—' : bar.runs}
+                  </span>
+                  <div className="w-full flex-1 flex items-end">
+                    <div
+                      style={{ height: `${pct}%` }}
+                      className={`w-full rounded-t-lg transition-all duration-300 ${
+                        bar.missingEarlier
+                          ? 'bg-[#2B354B]/60'
+                          : bar.runs >= 11
+                            ? 'bg-gradient-to-t from-[#B5F34D]/60 to-[#B5F34D]'
+                            : 'bg-gradient-to-t from-[#54D4E8]/40 to-[#54D4E8]'
+                      }`}
+                    />
+                  </div>
+                  <span className="text-[10px] font-medium text-[#A3ACBD] tabular-nums whitespace-nowrap">
+                    Ov {bar.over}
+                  </span>
                 </div>
-                <span className="text-[10px] font-medium text-[#A3ACBD] tabular-nums">
-                  Ov {bar.over}
-                </span>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </section>
     </div>
