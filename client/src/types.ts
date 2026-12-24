@@ -23,6 +23,12 @@ export interface Match {
   venue: string;
 }
 
+export interface MatchSummary extends Match {
+  viewerCount: number;
+  inningsList: InningsScore[];
+  scoreboard: InningsScore | null;
+}
+
 export interface BallEvent {
   type: 'ball';
   matchId: string;

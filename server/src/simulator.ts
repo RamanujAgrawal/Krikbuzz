@@ -48,8 +48,24 @@ const TEAM_B_BOWLERS = ['Mitchell Starc', 'Pat Cummins', 'Josh Hazlewood', 'Adam
 
 let simulatorTimer: NodeJS.Timeout | null = null;
 let isSimulating = false;
+let simulatorPaused = false;
+let simulatorIntervalMs = 2500;
 
-function pickOutcome(): {
+export type ManualOutcome = '0' | '1' | '2' | '4' | '6' | 'W' | 'Wd' | 'Nb';
+
+export function isSimulatorPaused(): boolean {
+  return simulatorPaused;
+}
+
+export function setSimulatorPaused(paused: boolean): void {
+  simulatorPaused = paused;
+}
+
+export function getSimulatorIntervalMs(): number {
+  return simulatorIntervalMs;
+}
+
+function pickOutcome(forced?: ManualOutcome): {
   runsOffBat: number;
   extras: number;
   extraType: ExtraType;
@@ -57,6 +73,24 @@ function pickOutcome(): {
   isWicket: boolean;
   wicketType: string | null;
 } {
+  if (forced === '0') return { runsOffBat: 0, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null };
+  if (forced === '1') return { runsOffBat: 1, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null };
+  if (forced === '2') return { runsOffBat: 2, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null };
+  if (forced === '4') return { runsOffBat: 4, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null };
+  if (forced === '6') return { runsOffBat: 6, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null };
+  if (forced === 'Wd') return { runsOffBat: 0, extras: 1, extraType: 'wide', isLegal: false, isWicket: false, wicketType: null };
+  if (forced === 'Nb') return { runsOffBat: 1, extras: 1, extraType: 'noball', isLegal: false, isWicket: false, wicketType: null };
+  if (forced === 'W') {
+    const wicketTypes = ['caught', 'bowled', 'lbw'];
+    return {
+      runsOffBat: 0,
+      extras: 0,
+      extraType: null,
+      isLegal: true,
+      isWicket: true,
+      wicketType: wicketTypes[Math.floor(Math.random() * wicketTypes.length)],
+    };
+  }
   const r = Math.random();
   if (r < 0.28) return { runsOffBat: 0, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null };
   if (r < 0.62) return { runsOffBat: 1, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null };
@@ -76,7 +110,7 @@ function pickOutcome(): {
   };
 }
 
-export async function simulateNextBall(matchId: string): Promise<BallEvent | null> {
+export async function simulateNextBall(matchId: string, forcedOutcome?: ManualOutcome): Promise<BallEvent | null> {
   const db = getDb();
   let state = await computeMatchState(matchId);
   if (!state) return null;
@@ -134,7 +168,7 @@ export async function simulateNextBall(matchId: string): Promise<BallEvent | nul
   }
 
   const bowler = bowlingRoster[(over - 1) % bowlingRoster.length];
-  const outcome = pickOutcome();
+  const outcome = pickOutcome(forcedOutcome);
 
   const preliminaryBall: BallEvent = {
     type: 'ball',
@@ -250,8 +284,9 @@ export async function simulateNextBall(matchId: string): Promise<BallEvent | nul
 export function startDemoSimulator(intervalMs = 2500): void {
   if (simulatorTimer) return;
   const safeInterval = Math.min(Math.max(intervalMs, 500), 3000);
+  simulatorIntervalMs = safeInterval;
   simulatorTimer = setInterval(async () => {
-    if (isSimulating) return;
+    if (isSimulating || simulatorPaused) return;
     isSimulating = true;
     try {
       await simulateNextBall('demo');

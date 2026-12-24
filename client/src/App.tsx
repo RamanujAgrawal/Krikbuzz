@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageSquare, Radio, Sparkles, Trophy } from 'lucide-react';
 import { ScoreboardHeader } from './components/ScoreboardHeader';
-import { AuthModal } from './components/AuthModal';
+import { AuthScreen } from './components/AuthScreen';
+import { MatchesHub } from './components/MatchesHub';
 import { FeedTab } from './components/FeedTab';
 import { PredictTab } from './components/PredictTab';
 import { ChatTab } from './components/ChatTab';
 import { AskTab } from './components/AskTab';
+import { AdminDrawer } from './components/AdminDrawer';
 import type {
   BallEvent,
   ChatMessage,
@@ -17,15 +19,33 @@ import type {
 } from './types';
 
 type Tab = 'feed' | 'predict' | 'chat' | 'ask';
+type RouteView =
+  | { kind: 'matches' }
+  | { kind: 'match'; matchId: string }
+  | { kind: 'login' }
+  | { kind: 'signup' };
 
-const MATCH_ID = 'demo';
 const CACHE_STATE_KEY = 'krikbuzz_cached_state';
 const CACHE_BALLS_KEY = 'krikbuzz_cached_balls';
 const AUTH_TOKEN_KEY = 'krikbuzz_token';
 const AUTH_USER_KEY = 'krikbuzz_user';
 
+function parseRoute(pathname: string): RouteView {
+  if (pathname === '/login') return { kind: 'login' };
+  if (pathname === '/signup') return { kind: 'signup' };
+  if (pathname === '/matches') return { kind: 'matches' };
+  const matchPrefix = pathname.match(/^\/matches\/([^/]+)$/);
+  if (matchPrefix) return { kind: 'match', matchId: matchPrefix[1] };
+  return { kind: 'match', matchId: 'demo' };
+}
+
 export function App() {
+  const [route, setRoute] = useState<RouteView>(() => parseRoute(window.location.pathname));
   const [activeTab, setActiveTab] = useState<Tab>('feed');
+  const [adminDrawerOpen, setAdminDrawerOpen] = useState(false);
+
+  const matchId = route.kind === 'match' ? route.matchId : 'demo';
+
   const [matchState, setMatchState] = useState<MatchState | null>(() => {
     try {
       const raw = localStorage.getItem(CACHE_STATE_KEY);
@@ -39,7 +59,7 @@ export function App() {
       const raw = localStorage.getItem(CACHE_BALLS_KEY);
       return raw ? (JSON.parse(raw) as BallEvent[]) : [];
     } catch {
-      return [];
+      return null || [];
     }
   });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -50,7 +70,6 @@ export function App() {
   const [wsStatus, setWsStatus] = useState<'connected' | 'reconnecting' | 'offline'>(
     navigator.onLine ? 'reconnecting' : 'offline'
   );
-  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(AUTH_TOKEN_KEY));
   const [user, setUser] = useState<User | null>(() => {
     try {
@@ -61,7 +80,6 @@ export function App() {
     }
   });
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
-  const [simulating, setSimulating] = useState(false);
 
   const lastSeqRef = useRef<number>(
     balls.length > 0 ? Math.max(...balls.map((b) => b.seq)) : 0
@@ -69,32 +87,48 @@ export function App() {
   const notifEnabledRef = useRef(notificationsEnabled);
   notifEnabledRef.current = notificationsEnabled;
 
-  const fetchMyPredictions = useCallback(async (authToken: string | null) => {
-    if (!authToken) {
-      setMyPredictions([]);
-      return;
+  const navigate = useCallback((path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
     }
-    try {
-      const res = await fetch(`/api/matches/${MATCH_ID}/predictions/me`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setMyPredictions(data.predictions || []);
-      }
-    } catch {
-      // ignore offline
-    }
+    setRoute(parseRoute(path));
   }, []);
+
+  useEffect(() => {
+    const onPop = () => setRoute(parseRoute(window.location.pathname));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const fetchMyPredictions = useCallback(
+    async (authToken: string | null) => {
+      if (!authToken) {
+        setMyPredictions([]);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/matches/${matchId}/predictions/me`, {
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setMyPredictions(data.predictions || []);
+        }
+      } catch {
+        // ignore offline
+      }
+    },
+    [matchId]
+  );
 
   const loadInitial = useCallback(async () => {
     try {
       const [stateRes, ballsRes, chatRes, lbRes, sumRes] = await Promise.all([
-        fetch(`/api/matches/${MATCH_ID}`),
-        fetch(`/api/matches/${MATCH_ID}/balls?since=0`),
-        fetch(`/api/matches/${MATCH_ID}/chat`),
-        fetch(`/api/matches/${MATCH_ID}/leaderboard`),
-        fetch(`/api/matches/${MATCH_ID}/summaries`),
+        fetch(`/api/matches/${matchId}`),
+        fetch(`/api/matches/${matchId}/balls?since=0`),
+        fetch(`/api/matches/${matchId}/chat`),
+        fetch(`/api/matches/${matchId}/leaderboard`),
+        fetch(`/api/matches/${matchId}/summaries`),
       ]);
 
       if (stateRes.ok) {
@@ -128,7 +162,7 @@ export function App() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [matchId]);
 
   useEffect(() => {
     void loadInitial();
@@ -150,7 +184,7 @@ export function App() {
       }
       setWsStatus('reconnecting');
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${proto}//${window.location.host}/ws?matchId=${MATCH_ID}&since=${lastSeqRef.current}`;
+      const url = `${proto}//${window.location.host}/ws?matchId=${matchId}&since=${lastSeqRef.current}`;
       ws = new WebSocket(url);
 
       ws.onopen = () => {
@@ -172,12 +206,17 @@ export function App() {
               try {
                 localStorage.setItem(CACHE_BALLS_KEY, JSON.stringify(next));
               } catch {
-                // ignore storage quota
+                // ignore quota
               }
               return next;
             });
 
-            if (ball.isWicket && notifEnabledRef.current && 'Notification' in window && Notification.permission === 'granted') {
+            if (
+              ball.isWicket &&
+              notifEnabledRef.current &&
+              'Notification' in window &&
+              Notification.permission === 'granted'
+            ) {
               new Notification('WICKET! Krikbuzz Live', {
                 body: `${ball.dismissedPlayer || ball.batsman} is ${ball.wicketType || 'out'}! (${ball.bowler})`,
               });
@@ -198,7 +237,9 @@ export function App() {
             if (token) void fetchMyPredictions(token);
           } else if (payload.type === 'chat') {
             const msg = payload.message as ChatMessage;
-            setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg].slice(-60)));
+            setMessages((prev) =>
+              prev.some((m) => m.id === msg.id) ? prev : [...prev, msg].slice(-60)
+            );
           } else if (payload.type === 'leaderboard') {
             setLeaderboard(payload.leaderboard || []);
           } else if (payload.type === 'innings_summary') {
@@ -235,7 +276,7 @@ export function App() {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (ws) ws.close();
     };
-  }, [token, fetchMyPredictions]);
+  }, [matchId, token, fetchMyPredictions]);
 
   async function handleToggleNotifications() {
     if (!('Notification' in window)) return;
@@ -257,38 +298,66 @@ export function App() {
     localStorage.setItem(AUTH_TOKEN_KEY, newToken);
     localStorage.setItem(AUTH_USER_KEY, JSON.stringify(newUser));
     void fetchMyPredictions(newToken);
+    navigate(`/matches/${matchId}`);
   }
 
   function handleLogout() {
     setToken(null);
     setUser(null);
     setMyPredictions([]);
+    setAdminDrawerOpen(false);
     localStorage.removeItem(AUTH_TOKEN_KEY);
     localStorage.removeItem(AUTH_USER_KEY);
   }
 
-  async function handleSimulateBall() {
-    if (!token) return;
-    setSimulating(true);
-    try {
-      await fetch(`/api/matches/${MATCH_ID}/simulate`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    } finally {
-      setSimulating(false);
-    }
+  if (route.kind === 'login' || route.kind === 'signup') {
+    return (
+      <AuthScreen
+        initialMode={route.kind}
+        onSwitchMode={(m) => navigate(`/${m}`)}
+        onBack={() => navigate(`/matches/${matchId}`)}
+        onAuthSuccess={handleAuthSuccess}
+      />
+    );
   }
 
-  const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
-    { id: 'feed', label: 'Live Feed', icon: <Radio className="h-4 w-4" /> },
+  if (route.kind === 'matches') {
+    return (
+      <>
+        <MatchesHub
+          user={user}
+          onSelectMatch={(id) => navigate(`/matches/${id}`)}
+          onOpenAuth={() => navigate('/login')}
+          onLogout={handleLogout}
+          onOpenAdmin={() => setAdminDrawerOpen(true)}
+        />
+        <AdminDrawer
+          open={adminDrawerOpen}
+          matchId="demo"
+          token={token}
+          onClose={() => setAdminDrawerOpen(false)}
+        />
+      </>
+    );
+  }
+
+  const mobileTabs: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
+    { id: 'feed', label: 'Live', icon: <Radio className="h-4 w-4" /> },
     { id: 'predict', label: 'Predict', icon: <Trophy className="h-4 w-4" /> },
-    { id: 'chat', label: 'Fan Chat', icon: <MessageSquare className="h-4 w-4" /> },
-    { id: 'ask', label: 'Ask Match', icon: <Sparkles className="h-4 w-4" /> },
+    { id: 'chat', label: 'Chat', icon: <MessageSquare className="h-4 w-4" /> },
+    { id: 'ask', label: 'Ask', icon: <Sparkles className="h-4 w-4" /> },
   ];
 
+  const desktopMainTabs: Array<{ id: Exclude<Tab, 'chat'>; label: string; icon: React.ReactNode }> = [
+    { id: 'feed', label: 'Live Feed', icon: <Radio className="h-4 w-4" /> },
+    { id: 'predict', label: 'Predict & Leaderboard', icon: <Trophy className="h-4 w-4" /> },
+    { id: 'ask', label: 'Ask the Match', icon: <Sparkles className="h-4 w-4" /> },
+  ];
+
+  const desktopActiveTab = activeTab === 'chat' ? 'feed' : activeTab;
+
   return (
-    <div className="min-h-screen bg-pitch-950 pb-20 sm:pb-8">
+    <div className="min-h-screen bg-[#0B0F19] pb-20 lg:pb-8">
       <ScoreboardHeader
         matchState={matchState}
         recentBalls={balls}
@@ -296,90 +365,122 @@ export function App() {
         user={user}
         notificationsEnabled={notificationsEnabled}
         onToggleNotifications={handleToggleNotifications}
-        onOpenAuth={() => setAuthModalOpen(true)}
+        onBackToMatches={() => navigate('/matches')}
+        onOpenAuth={() => navigate('/login')}
         onLogout={handleLogout}
-        onSimulateBall={handleSimulateBall}
-        simulating={simulating}
+        onOpenAdmin={() => setAdminDrawerOpen(true)}
       />
 
       {wsStatus === 'offline' && (
-        <div
-          role="status"
-          className="mx-auto mt-3 max-w-5xl px-3 sm:px-6"
-        >
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
-            You are offline — showing the last cached scorecard. Missed balls will sync automatically when you reconnect.
+        <div role="status" className="mx-auto mt-3 max-w-6xl px-3 sm:px-6">
+          <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2 text-xs text-red-200">
+            Offline — serving last cached scorecard. Missed deliveries will replay automatically on reconnect.
           </div>
         </div>
       )}
 
-      {/* Desktop / Tablet Tab Bar */}
-      <nav aria-label="Match sections" className="mx-auto mt-4 hidden max-w-5xl px-6 sm:block">
-        <div className="inline-flex gap-1 rounded-2xl border border-pitch-700 bg-pitch-900 p-1">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
-                activeTab === t.id
-                  ? 'bg-emerald-500 text-pitch-950 font-semibold'
-                  : 'text-slate-300 hover:bg-pitch-800 hover:text-white'
-              }`}
-            >
-              {t.icon}
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </nav>
+      {/* Desktop (>=1024px): 2-column split (65% main tab content, 35% pinned Fan Chat) */}
+      <main className="mx-auto mt-4 max-w-6xl px-3 sm:px-6">
+        <div className="hidden lg:grid lg:grid-cols-12 lg:gap-5">
+          <div className="lg:col-span-8 space-y-4">
+            <nav aria-label="Match sections" className="inline-flex gap-1 rounded-2xl border border-[#1E293B] bg-[#131B2E] p-1">
+              {desktopMainTabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                    desktopActiveTab === t.id
+                      ? 'bg-[#10B981] text-[#0B0F19]'
+                      : 'text-slate-300 hover:bg-[#1E293B] hover:text-white'
+                  }`}
+                >
+                  {t.icon}
+                  {t.label}
+                </button>
+              ))}
+            </nav>
 
-      {/* Main Content */}
-      <main className="mx-auto mt-4 max-w-5xl px-3 sm:px-6">
-        {activeTab === 'feed' && (
-          <FeedTab
-            balls={balls}
-            matchState={matchState}
-            summaries={summaries}
-            loading={loading}
-          />
-        )}
-        {activeTab === 'predict' && (
-          <PredictTab
-            matchState={matchState}
-            myPredictions={myPredictions}
-            leaderboard={leaderboard}
-            user={user}
-            token={token}
-            onOpenAuth={() => setAuthModalOpen(true)}
-            onPredictionSubmitted={() => void fetchMyPredictions(token)}
-          />
-        )}
-        {activeTab === 'chat' && (
-          <ChatTab
-            matchId={MATCH_ID}
-            messages={messages}
-            user={user}
-            token={token}
-            onOpenAuth={() => setAuthModalOpen(true)}
-          />
-        )}
-        {activeTab === 'ask' && <AskTab matchId={MATCH_ID} />}
+            {desktopActiveTab === 'feed' && (
+              <FeedTab
+                balls={balls}
+                matchState={matchState}
+                summaries={summaries}
+                loading={loading}
+              />
+            )}
+            {desktopActiveTab === 'predict' && (
+              <PredictTab
+                matchState={matchState}
+                myPredictions={myPredictions}
+                leaderboard={leaderboard}
+                user={user}
+                token={token}
+                onOpenAuth={() => navigate('/login')}
+                onPredictionSubmitted={() => void fetchMyPredictions(token)}
+              />
+            )}
+            {desktopActiveTab === 'ask' && <AskTab matchId={matchId} />}
+          </div>
+
+          <aside className="lg:col-span-4 lg:sticky lg:top-40 lg:h-[calc(100vh-11rem)]">
+            <ChatTab
+              matchId={matchId}
+              messages={messages}
+              user={user}
+              token={token}
+              onOpenAuth={() => navigate('/login')}
+            />
+          </aside>
+        </div>
+
+        {/* Mobile / Tablet (<1024px): Single active tab */}
+        <div className="lg:hidden">
+          {activeTab === 'feed' && (
+            <FeedTab
+              balls={balls}
+              matchState={matchState}
+              summaries={summaries}
+              loading={loading}
+            />
+          )}
+          {activeTab === 'predict' && (
+            <PredictTab
+              matchState={matchState}
+              myPredictions={myPredictions}
+              leaderboard={leaderboard}
+              user={user}
+              token={token}
+              onOpenAuth={() => navigate('/login')}
+              onPredictionSubmitted={() => void fetchMyPredictions(token)}
+            />
+          )}
+          {activeTab === 'chat' && (
+            <ChatTab
+              matchId={matchId}
+              messages={messages}
+              user={user}
+              token={token}
+              onOpenAuth={() => navigate('/login')}
+            />
+          )}
+          {activeTab === 'ask' && <AskTab matchId={matchId} />}
+        </div>
       </main>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile / Tablet Sticky Bottom Nav */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 border-t border-pitch-700 bg-pitch-900/95 backdrop-blur-md sm:hidden"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-[#1E293B] bg-[#0B0F19]/95 backdrop-blur-md lg:hidden"
       >
         <div className="grid grid-cols-4">
-          {tabs.map((t) => (
+          {mobileTabs.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium ${
-                activeTab === t.id ? 'text-emerald-400' : 'text-slate-400'
+              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold ${
+                activeTab === t.id ? 'text-[#10B981]' : 'text-slate-400'
               }`}
             >
               {t.icon}
@@ -389,10 +490,11 @@ export function App() {
         </div>
       </nav>
 
-      <AuthModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onAuthSuccess={handleAuthSuccess}
+      <AdminDrawer
+        open={adminDrawerOpen}
+        matchId={matchId}
+        token={token}
+        onClose={() => setAdminDrawerOpen(false)}
       />
     </div>
   );

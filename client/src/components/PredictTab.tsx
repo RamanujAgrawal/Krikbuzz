@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Trophy, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Lock, Trophy } from 'lucide-react';
 import type {
   LeaderboardEntry,
   MatchState,
@@ -18,10 +18,10 @@ interface PredictTabProps {
   onPredictionSubmitted: () => void;
 }
 
-const BUCKETS: Array<{ value: PredictionBucket; label: string; hint: string }> = [
-  { value: '0-5', label: '0–5 runs', hint: 'Tight over' },
-  { value: '6-10', label: '6–10 runs', hint: 'Balanced over' },
-  { value: '11+', label: '11+ runs', hint: 'Big hitting' },
+const BUCKETS: Array<{ value: PredictionBucket; label: string }> = [
+  { value: '0-5', label: '0–5' },
+  { value: '6-10', label: '6–10' },
+  { value: '11+', label: '11+' },
 ];
 
 export const PredictTab: React.FC<PredictTabProps> = ({
@@ -40,7 +40,7 @@ export const PredictTab: React.FC<PredictTabProps> = ({
   const currentInnings = matchState?.match.currentInnings || 1;
   const nextOver = matchState?.nextOverToPredict || 1;
   const oversLimit = matchState?.match.oversLimit || 5;
-  const isLockedOut = nextOver > oversLimit || matchState?.match.status === 'completed';
+  const isLocked = nextOver > oversLimit || matchState?.match.status === 'completed';
 
   const existingForNext = myPredictions.find(
     (p) => p.innings === currentInnings && p.over === nextOver
@@ -72,7 +72,7 @@ export const PredictTab: React.FC<PredictTabProps> = ({
         setError(data.error || 'Failed to submit prediction');
         return;
       }
-      setSuccess(`Locked in ${bucket} runs for Innings ${currentInnings}, Over ${nextOver}!`);
+      setSuccess(`Locked ${bucket} runs for Over ${nextOver}!`);
       onPredictionSubmitted();
     } catch {
       setError('Network error submitting prediction.');
@@ -81,40 +81,45 @@ export const PredictTab: React.FC<PredictTabProps> = ({
     }
   }
 
+  const topTen = leaderboard.slice(0, 10);
+  const myRankIdx = user ? leaderboard.findIndex((e) => e.userId === user.id) : -1;
+  const myEntryOutsideTop10 = myRankIdx >= 10 ? leaderboard[myRankIdx] : null;
+
   return (
     <div className="space-y-4">
       {/* Prediction Card */}
-      <section className="rounded-2xl border border-pitch-700 bg-pitch-900 p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-white">Predict Next Over</h2>
-            <p className="text-xs text-slate-400">
-              Innings {currentInnings} • Over {nextOver} • +10 pts exact, +3 pts adjacent
-            </p>
-          </div>
-          {isLockedOut && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-300">
-              <Lock className="h-3 w-3" /> Innings ending
+      <section className="rounded-2xl border border-[#1E293B] bg-[#131B2E] p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-white tabular-nums">
+            Predict Over {nextOver} Runs
+          </h2>
+          {isLocked ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#EF4444]/30 bg-[#EF4444]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#EF4444]">
+              <Lock className="h-3 w-3" /> LOCKED
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#10B981]">
+              OPEN
             </span>
           )}
         </div>
 
         {error && (
-          <div role="alert" className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+          <div role="alert" className="mt-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-red-300">
             {error}
           </div>
         )}
         {success && (
-          <div role="status" className="mt-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+          <div role="status" className="mt-3 rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 px-3 py-2 text-xs text-emerald-300">
             {success}
           </div>
         )}
 
         {existingForNext ? (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-200">
-            <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 p-3 text-sm text-emerald-200">
+            <CheckCircle2 className="h-5 w-5 text-[#10B981] shrink-0" />
             <span>
-              You predicted <strong>{existingForNext.bucket} runs</strong> for Innings{' '}
+              Locked in <strong className="tabular-nums">{existingForNext.bucket} runs</strong> for Inn{' '}
               {existingForNext.innings}, Over {existingForNext.over}.
             </span>
           </div>
@@ -124,56 +129,60 @@ export const PredictTab: React.FC<PredictTabProps> = ({
               <button
                 key={b.value}
                 type="button"
-                disabled={submitting || isLockedOut}
+                disabled={submitting || isLocked}
                 onClick={() => handlePredict(b.value)}
-                className="flex flex-col items-center rounded-xl border border-pitch-700 bg-pitch-950 p-3 text-center transition hover:border-emerald-500 hover:bg-emerald-500/10 disabled:opacity-40"
+                className="flex h-14 items-center justify-center rounded-xl border border-[#1E293B] bg-[#0B0F19] text-sm font-bold text-white tabular-nums transition hover:border-[#10B981] hover:bg-[#10B981]/10 disabled:opacity-40"
               >
-                <span className="text-sm font-bold text-white">{b.label}</span>
-                <span className="mt-0.5 text-[11px] text-slate-400">{b.hint}</span>
+                {b.label}
               </button>
             ))}
           </div>
         )}
 
+        <p className="mt-2.5 text-center text-[11px] text-slate-400">
+          +10 exact · +3 adjacent
+        </p>
+
         {!user && (
-          <p className="mt-3 text-xs text-slate-400">
-            <button type="button" onClick={onOpenAuth} className="text-emerald-400 underline">
+          <p className="mt-2 text-center text-xs text-slate-400">
+            <button type="button" onClick={onOpenAuth} className="font-semibold text-[#10B981] hover:underline">
               Sign in
             </button>{' '}
-            to lock your over prediction and climb the leaderboard.
+            to lock your prediction.
           </p>
         )}
       </section>
 
-      {/* My Predictions */}
+      {/* Past Picks Strip */}
       {user && myPredictions.length > 0 && (
-        <section className="rounded-2xl border border-pitch-700 bg-pitch-900 p-4">
+        <section className="rounded-2xl border border-[#1E293B] bg-[#131B2E] p-4">
           <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-400">
-            Your Predictions
+            Past Picks
           </h3>
-          <div className="space-y-2">
-            {myPredictions.slice(0, 6).map((p) => (
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {myPredictions.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-xl bg-pitch-950 px-3 py-2 text-xs"
+                className="flex shrink-0 items-center gap-2 rounded-xl border border-[#1E293B] bg-[#0B0F19] px-3 py-2 text-xs tabular-nums"
               >
-                <span className="text-slate-300">
-                  Inn {p.innings} • Over {p.over} — <strong className="text-white">{p.bucket}</strong>
+                <span className="text-slate-400">
+                  I{p.innings}·O{p.over}
                 </span>
+                <strong className="text-white">{p.bucket}</strong>
                 {p.status === 'scored' ? (
                   <span
-                    className={`rounded-full px-2 py-0.5 font-bold ${
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                       p.points === 10
-                        ? 'bg-emerald-500/20 text-emerald-300'
+                        ? 'bg-[#10B981]/20 text-[#10B981]'
                         : p.points === 3
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : 'bg-slate-800 text-slate-400'
+                          ? 'bg-[#F59E0B]/20 text-[#F59E0B]'
+                          : 'bg-[#1E293B] text-slate-400'
                     }`}
                   >
-                    +{p.points ?? 0} pts
+                    +{p.points ?? 0}
                   </span>
                 ) : (
-                  <span className="text-slate-500">Pending</span>
+                  <span className="text-[11px] text-slate-500">Live</span>
                 )}
               </div>
             ))}
@@ -181,49 +190,64 @@ export const PredictTab: React.FC<PredictTabProps> = ({
         </section>
       )}
 
-      {/* Live Leaderboard */}
-      <section className="rounded-2xl border border-pitch-700 bg-pitch-900 p-4">
+      {/* Leaderboard Table */}
+      <section className="rounded-2xl border border-[#1E293B] bg-[#131B2E] p-4">
         <div className="mb-3 flex items-center gap-2">
-          <Trophy className="h-4 w-4 text-amber-400" />
-          <h3 className="text-sm font-bold text-white">Live Fan Leaderboard</h3>
+          <Trophy className="h-4 w-4 text-[#F59E0B]" />
+          <h3 className="text-sm font-bold text-white">Leaderboard</h3>
         </div>
-        {leaderboard.length === 0 ? (
-          <p className="py-4 text-center text-xs text-slate-400">
-            No predictions scored yet. Be the first to predict!
+
+        {topTen.length === 0 ? (
+          <p className="py-5 text-center text-xs text-slate-400">
+            No predictions scored yet. Lock in the next over!
           </p>
         ) : (
-          <div className="space-y-2">
-            {leaderboard.map((entry, idx) => (
+          <div className="space-y-1.5">
+            {topTen.map((entry, idx) => (
               <div
                 key={entry.userId}
-                className="flex items-center justify-between rounded-xl border border-pitch-800 bg-pitch-950 px-3 py-2.5 text-xs"
+                className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs tabular-nums ${
+                  user?.id === entry.userId
+                    ? 'border-[#10B981]/40 bg-[#10B981]/10'
+                    : 'border-[#1E293B] bg-[#0B0F19]'
+                }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className={`flex h-6 w-6 items-center justify-center rounded-full font-bold ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
                       idx === 0
-                        ? 'bg-amber-500 text-pitch-950'
+                        ? 'bg-[#F59E0B] text-[#0B0F19]'
                         : idx === 1
-                          ? 'bg-slate-300 text-pitch-950'
+                          ? 'bg-slate-300 text-[#0B0F19]'
                           : idx === 2
                             ? 'bg-amber-700 text-white'
-                            : 'bg-pitch-800 text-slate-300'
+                            : 'bg-[#1E293B] text-slate-300'
                     }`}
                   >
                     {idx + 1}
                   </span>
-                  <div>
-                    <p className="font-semibold text-white">{entry.name}</p>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-white">{entry.name}</p>
                     <p className="text-[11px] text-slate-400">
-                      {entry.predictionsCount} predictions • {entry.exactHits} exact
+                      {entry.exactHits} exact · {entry.predictionsCount} picks
                     </p>
                   </div>
                 </div>
-                <span className="font-mono text-sm font-bold text-emerald-400">
-                  {entry.points} pts
-                </span>
+                <span className="font-bold text-[#10B981]">{entry.points} pts</span>
               </div>
             ))}
+
+            {myEntryOutsideTop10 && (
+              <div className="mt-2 flex items-center justify-between rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 px-3 py-2 text-xs tabular-nums">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1E293B] text-[11px] font-bold text-white">
+                    {myRankIdx + 1}
+                  </span>
+                  <span className="font-semibold text-white">{myEntryOutsideTop10.name} (You)</span>
+                </div>
+                <span className="font-bold text-[#10B981]">{myEntryOutsideTop10.points} pts</span>
+              </div>
+            )}
           </div>
         )}
       </section>

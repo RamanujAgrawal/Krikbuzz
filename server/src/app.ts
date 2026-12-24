@@ -16,7 +16,13 @@ import {
   submitPrediction,
 } from './matchEngine.js';
 import { askTheMatch, moderateChatMessage } from './aiService.js';
-import { simulateNextBall } from './simulator.js';
+import {
+  getSimulatorIntervalMs,
+  isSimulatorPaused,
+  setSimulatorPaused,
+  simulateNextBall,
+  type ManualOutcome,
+} from './simulator.js';
 import { wsHub } from './wsHub.js';
 import type { ChatMessage, PredictionBucket, Role, User } from './types.js';
 
@@ -131,10 +137,21 @@ export function createApp() {
     res.json({ user: req.user });
   });
 
-  // List matches
+  // List matches (with live scoreboard summary & viewer count)
   app.get('/api/matches', async (_req, res) => {
     try {
-      const matches = await listMatches();
+      const baseMatches = await listMatches();
+      const matches = await Promise.all(
+        baseMatches.map(async (m) => {
+          const state = await computeMatchState(m.id);
+          return {
+            ...m,
+            viewerCount: wsHub.getConnectedCount(m.id),
+            inningsList: state?.inningsList || [],
+            scoreboard: state?.scoreboard || null,
+          };
+        })
+      );
       res.json({ matches });
     } catch (err) {
       console.error('List matches error:', err);
@@ -370,7 +387,15 @@ export function createApp() {
     }
   });
 
-  // Simulate next ball (Admin only)
+  // Simulator status (Admin only)
+  app.get('/api/matches/:id/simulator', requireAuth, requireAdmin, (_req, res) => {
+    res.json({
+      paused: isSimulatorPaused(),
+      intervalMs: getSimulatorIntervalMs(),
+    });
+  });
+
+  // Simulate next ball or pause/resume (Admin only)
   app.post('/api/matches/:id/simulate', requireAuth, requireAdmin, async (req, res) => {
     try {
       const matchId = String(req.params.id);
@@ -379,7 +404,24 @@ export function createApp() {
         res.status(404).json({ error: 'Match not found' });
         return;
       }
-      const ball = await simulateNextBall(matchId);
+
+      const { outcome, action } = (req.body || {}) as {
+        outcome?: ManualOutcome;
+        action?: 'pause' | 'resume';
+      };
+
+      if (action === 'pause') {
+        setSimulatorPaused(true);
+        res.json({ paused: true, intervalMs: getSimulatorIntervalMs() });
+        return;
+      }
+      if (action === 'resume') {
+        setSimulatorPaused(false);
+        res.json({ paused: false, intervalMs: getSimulatorIntervalMs() });
+        return;
+      }
+
+      const ball = await simulateNextBall(matchId, outcome);
       if (!ball) {
         res.status(400).json({ error: 'Match cannot simulate further' });
         return;

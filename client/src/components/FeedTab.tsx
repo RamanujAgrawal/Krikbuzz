@@ -14,26 +14,42 @@ export const FeedTab: React.FC<FeedTabProps> = ({ balls, matchState, summaries, 
     return (
       <div className="space-y-3" aria-busy="true">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-20 animate-pulse rounded-2xl bg-pitch-900 border border-pitch-800" />
+          <div key={i} className="h-20 animate-pulse rounded-2xl border border-[#1E293B] bg-[#131B2E]" />
         ))}
       </div>
     );
   }
 
+  // Precompute end-of-over summaries keyed by `${innings}-${over}`
+  const overSummaries = new Map<string, { runs: number; wickets: number }>();
+  for (const b of balls) {
+    const key = `${b.innings}-${b.over}`;
+    const prev = overSummaries.get(key) || { runs: 0, wickets: 0 };
+    prev.runs += b.totalRuns;
+    if (b.isWicket) prev.wickets += 1;
+    overSummaries.set(key, prev);
+  }
+
+  const teamShort = matchState?.match
+    ? matchState.scoreboard.battingTeam === matchState.match.teamA
+      ? matchState.match.teamAShort
+      : matchState.match.teamBShort
+    : '';
+
   return (
     <div className="space-y-4">
-      {/* G2 Innings Summaries */}
+      {/* G2 Innings Break Highlight Cards */}
       {summaries.map((sum) => (
         <section
           key={sum.innings}
-          className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4"
+          className="rounded-2xl border border-[#F59E0B]/30 bg-[#131B2E] p-4"
           aria-label={`Innings ${sum.innings} AI summary`}
         >
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F59E0B]">
             <Sparkles className="h-4 w-4" />
-            Innings {sum.innings} Summary
+            Innings {sum.innings} Break Recap
           </div>
-          <p className="mt-1.5 text-sm text-slate-100">{sum.summary}</p>
+          <p className="mt-1.5 text-sm font-medium text-white">{sum.summary}</p>
           <ul className="mt-2 space-y-1 text-xs text-slate-300 list-disc pl-4">
             {sum.highlights.map((h, idx) => (
               <li key={idx}>{h}</li>
@@ -42,98 +58,74 @@ export const FeedTab: React.FC<FeedTabProps> = ({ balls, matchState, summaries, 
         </section>
       ))}
 
-      {/* Mini Batting & Bowling Scorecard */}
-      {matchState && (matchState.batters.length > 0 || matchState.bowlers.length > 0) && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-pitch-700/80 bg-pitch-900 p-3.5">
-            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-              Batters ({matchState.scoreboard.battingTeam})
-            </h3>
-            <div className="space-y-1.5 text-xs">
-              {matchState.batters.slice(-4).map((b) => (
-                <div key={b.name} className="flex items-center justify-between">
-                  <span className={b.isOut ? 'text-slate-400 line-through' : 'font-medium text-white'}>
-                    {b.name}
-                  </span>
-                  <span className="font-mono text-slate-300">
-                    <strong className="text-white">{b.runs}</strong>({b.balls}) • SR {b.strikeRate}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-pitch-700/80 bg-pitch-900 p-3.5">
-            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-              Bowlers ({matchState.scoreboard.bowlingTeam})
-            </h3>
-            <div className="space-y-1.5 text-xs">
-              {matchState.bowlers.slice(-4).map((bw) => (
-                <div key={bw.name} className="flex items-center justify-between">
-                  <span className="font-medium text-white">{bw.name}</span>
-                  <span className="font-mono text-slate-300">
-                    {bw.overs}-{bw.runsConceded}-<strong className="text-emerald-400">{bw.wickets}</strong> (Econ {bw.economy})
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Ball-by-Ball Feed */}
       <section aria-label="Ball by ball commentary" aria-live="polite" className="space-y-2.5">
         {balls.length === 0 ? (
-          <div className="rounded-2xl border border-pitch-700/80 bg-pitch-900 p-8 text-center text-sm text-slate-400">
+          <div className="rounded-2xl border border-[#1E293B] bg-[#131B2E] p-8 text-center text-sm text-slate-400">
             Waiting for the next delivery...
           </div>
         ) : (
           balls.map((ball) => {
             let badge = String(ball.totalRuns);
-            let badgeClass = 'bg-pitch-800 text-slate-200 border-pitch-700';
+            let badgeClass = 'border-[#1E293B] bg-[#0B0F19] text-slate-200';
             if (ball.isWicket) {
               badge = 'W';
-              badgeClass = 'bg-rose-500/20 text-rose-300 border-rose-500/50';
+              badgeClass = 'border-[#EF4444]/60 bg-[#EF4444]/15 text-[#EF4444]';
             } else if (ball.runsOffBat === 6) {
               badge = '6';
-              badgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50';
+              badgeClass = 'border-[#F59E0B]/60 bg-[#F59E0B]/15 text-[#F59E0B]';
             } else if (ball.runsOffBat === 4) {
               badge = '4';
-              badgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/50';
+              badgeClass = 'border-[#3B82F6]/60 bg-[#3B82F6]/15 text-[#3B82F6]';
             } else if (ball.extraType === 'wide') {
-              badge = 'WD';
-              badgeClass = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+              badge = 'Wd';
+              badgeClass = 'border-sky-500/40 bg-sky-500/15 text-sky-300';
             } else if (ball.extraType === 'noball') {
-              badge = 'NB';
-              badgeClass = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+              badge = 'Nb';
+              badgeClass = 'border-sky-500/40 bg-sky-500/15 text-sky-300';
             }
 
+            const isEndOfOver = ball.isLegal && ball.ballInOver === 6;
+            const ovStats = overSummaries.get(`${ball.innings}-${ball.over}`);
+
             return (
-              <article
-                key={ball.seq}
-                className="flex items-start gap-3 rounded-2xl border border-pitch-700/70 bg-pitch-900 p-3.5 transition hover:border-pitch-600"
-              >
-                <div className="flex flex-col items-center gap-1 pt-0.5">
-                  <span
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl border text-xs font-black ${badgeClass}`}
-                  >
-                    {badge}
-                  </span>
-                  <span className="font-mono text-[11px] text-slate-400">
-                    {ball.over - 1}.{ball.ballInOver}
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+              <React.Fragment key={ball.seq}>
+                {isEndOfOver && ovStats && (
+                  <div className="flex items-center justify-between rounded-xl border border-[#1E293B] bg-[#1E293B]/60 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300 tabular-nums">
                     <span>
-                      <strong className="text-slate-200">{ball.bowler}</strong> to{' '}
-                      <strong className="text-slate-200">{ball.batsman}</strong>
+                      END OF OVER {ball.over} · {ovStats.runs} Runs · {ovStats.wickets} Wkt
                     </span>
-                    <span className="font-mono text-[10px] text-slate-500">#{ball.seq}</span>
+                    {matchState && (
+                      <span className="text-[#10B981]">
+                        {teamShort} {matchState.scoreboard.runs}/{matchState.scoreboard.wickets}
+                      </span>
+                    )}
                   </div>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-100">{ball.commentary}</p>
-                </div>
-              </article>
+                )}
+
+                <article className="flex items-start gap-3 rounded-2xl border border-[#1E293B] bg-[#131B2E] p-3.5">
+                  <div className="flex flex-col items-center gap-1 pt-0.5 shrink-0">
+                    <span className="font-mono text-[11px] font-semibold text-slate-400 tabular-nums">
+                      {ball.over - 1}.{ball.ballInOver}
+                    </span>
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-full border text-xs font-black tabular-nums ${badgeClass}`}
+                    >
+                      {badge}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+                      <span>
+                        <strong className="text-slate-200">{ball.bowler}</strong> to{' '}
+                        <strong className="text-slate-200">{ball.batsman}</strong>
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-500 tabular-nums">#{ball.seq}</span>
+                    </div>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-100">{ball.commentary}</p>
+                  </div>
+                </article>
+              </React.Fragment>
             );
           })
         )}

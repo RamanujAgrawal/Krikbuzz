@@ -5,11 +5,14 @@ export default {
     extend: {
       colors: {
         pitch: {
-          950: '#070b12',
-          900: '#0c1320',
-          800: '#131d2f',
-          700: '#1c2a42',
+          950: '#0B0F19',
+          900: '#131B2E',
+          800: '#1E293B',
+          700: '#334155',
         },
+      },
+      fontFamily: {
+        sans: ['Inter', 'Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
       },
     },
   },
