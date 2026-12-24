@@ -6,7 +6,7 @@ import type {
 } from '../providers/CricketProvider.js';
 import { ApiShCricbuzzProvider } from '../providers/ApiShCricbuzzProvider.js';
 import { ballEventService } from './BallEventService.js';
-import { setScorecardCache } from './scorecardCache.js';
+import { setInningsSummaryCache, setScorecardCache } from './scorecardCache.js';
 
 export interface ProviderSyncStatus {
   provider: 'apish';
@@ -140,10 +140,29 @@ export class MatchIngestionService {
       const matches = await this.provider.fetchMatches();
       let newBallsCount = 0;
 
+      // Track up to 10 completed matches to fetch & store details for once
+      let completedDetailsFetched = 0;
+      const db = getDb();
+
       for (const m of matches) {
         const internalId = await this.upsertMatch(m);
+        if (m.inningsScores && m.inningsScores.length > 0) {
+          setInningsSummaryCache(internalId, m.inningsScores);
+        }
 
-        if (m.status === 'live') {
+        let shouldFetchDetails = m.status === 'live';
+        if (m.status === 'completed' && completedDetailsFetched < 10) {
+          completedDetailsFetched++;
+          const ballCheck = await db.execute({
+            sql: 'SELECT COUNT(*) AS cnt FROM balls WHERE match_id = ?',
+            args: [internalId],
+          });
+          if (Number(ballCheck.rows[0].cnt) === 0) {
+            shouldFetchDetails = true;
+          }
+        }
+
+        if (shouldFetchDetails) {
           try {
             const detail = await this.provider.fetchMatchDetails(m.externalId);
             if (detail) {

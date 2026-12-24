@@ -94,7 +94,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const realMatches = matches.filter((m) => m.source === 'apish');
   const realLive = realMatches.filter((m) => m.status === 'live');
   const realUpcoming = realMatches.filter((m) => m.status === 'upcoming');
-  const realCompleted = realMatches.filter((m) => m.status === 'completed');
+  const realCompleted = realMatches.filter((m) => m.status === 'completed').slice(0, 10);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-7">

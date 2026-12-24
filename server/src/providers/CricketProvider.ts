@@ -1,4 +1,4 @@
-import type { BatterStat, BowlerStat, ExtraType } from '../types.js';
+import type { BatterStat, BowlerStat, ExtraType, InningsScore } from '../types.js';
 
 export interface NormalizedMatch {
   externalId: string;
@@ -15,6 +15,7 @@ export interface NormalizedMatch {
   battingTeam: string;
   bowlingTeam: string;
   venue: string;
+  inningsScores?: InningsScore[];
 }
 
 export interface NormalizedDelivery {

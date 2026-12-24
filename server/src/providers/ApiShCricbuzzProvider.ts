@@ -1,4 +1,4 @@
-import type { ExtraType } from '../types.js';
+import type { ExtraType, InningsScore } from '../types.js';
 import type {
   CricketProvider,
   NormalizedDelivery,
@@ -142,6 +142,42 @@ export function normalizeApiShMatch(raw: ApiShMatchRaw): NormalizedMatch {
   const venueObj = raw.venue || raw.venueInfo;
   const venueParts = [venueObj?.ground, venueObj?.city].filter(Boolean);
 
+  const inningsScores: InningsScore[] = [];
+  const parseOversToBalls = (ov: number | string | undefined): number => {
+    if (ov === undefined || ov === null) return 0;
+    const [oStr, bStr] = String(ov).split('.');
+    return (parseInt(oStr || '0', 10) || 0) * 6 + (parseInt(bStr || '0', 10) || 0);
+  };
+  for (const inn of raw.team1?.innings || []) {
+    const runs = Number(inn.runs || 0);
+    const legalBalls = parseOversToBalls(inn.overs);
+    inningsScores.push({
+      innings: Number(inn.innings_id || 1),
+      battingTeam: teamA,
+      bowlingTeam: teamB,
+      runs,
+      wickets: Number(inn.wickets || 0),
+      legalBalls,
+      overs: String(inn.overs ?? '0.0'),
+      runRate: legalBalls > 0 ? Number(((runs * 6) / legalBalls).toFixed(2)) : 0,
+    });
+  }
+  for (const inn of raw.team2?.innings || []) {
+    const runs = Number(inn.runs || 0);
+    const legalBalls = parseOversToBalls(inn.overs);
+    inningsScores.push({
+      innings: Number(inn.innings_id || 2),
+      battingTeam: teamB,
+      bowlingTeam: teamA,
+      runs,
+      wickets: Number(inn.wickets || 0),
+      legalBalls,
+      overs: String(inn.overs ?? '0.0'),
+      runRate: legalBalls > 0 ? Number(((runs * 6) / legalBalls).toFixed(2)) : 0,
+    });
+  }
+  inningsScores.sort((a, b) => a.innings - b.innings);
+
   return {
     externalId,
     title: `${teamA} vs ${teamB}${desc ? ` — ${desc}` : ''}`,
@@ -157,6 +193,7 @@ export function normalizeApiShMatch(raw: ApiShMatchRaw): NormalizedMatch {
     battingTeam: battingIsA ? teamA : teamB,
     bowlingTeam: battingIsA ? teamB : teamA,
     venue: venueParts.join(', ') || 'Cricket Ground',
+    inningsScores: inningsScores.length > 0 ? inningsScores : undefined,
   };
 }
 

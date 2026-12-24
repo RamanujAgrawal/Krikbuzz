@@ -1,5 +1,5 @@
 import { getDb } from './db.js';
-import { getScorecardCache } from './services/scorecardCache.js';
+import { getInningsSummaryCache, getScorecardCache } from './services/scorecardCache.js';
 import type {
   BallEvent,
   BatterStat,
@@ -164,7 +164,7 @@ export async function computeMatchState(matchId: string): Promise<MatchState | n
     inningsMap.set(b.innings, arr);
   }
 
-  const inningsList: InningsScore[] = [];
+  let inningsList: InningsScore[] = [];
   const inningsNumbers = Array.from(inningsMap.keys()).sort((a, b) => a - b);
   if (!inningsNumbers.includes(match.currentInnings)) {
     inningsNumbers.push(match.currentInnings);
@@ -198,8 +198,16 @@ export async function computeMatchState(matchId: string): Promise<MatchState | n
     });
   }
 
+  // If no balls are recorded yet for a provider match, use cached innings summary from /matches
+  const cachedSummary = getInningsSummaryCache(matchId);
+  if (cycleBalls.length === 0 && cachedSummary && cachedSummary.length > 0) {
+    inningsList = cachedSummary;
+  }
+
   const currentScoreboard =
-    inningsList.find((i) => i.innings === match.currentInnings) || inningsList[0];
+    inningsList.find((i) => i.innings === match.currentInnings) ||
+    inningsList[inningsList.length - 1] ||
+    inningsList[0];
 
   // Compute batters & bowlers for current innings
   const currentBalls = inningsMap.get(match.currentInnings) || [];

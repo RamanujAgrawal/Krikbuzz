@@ -138,12 +138,16 @@ export function createApp() {
     res.json({ user: req.user });
   });
 
-  // List matches (with live scoreboard summary & viewer count)
+  // List matches (with live scoreboard summary & viewer count; limit completed to 10)
   app.get('/api/matches', async (_req, res) => {
     try {
       const baseMatches = await listMatches();
+      const nonCompleted = baseMatches.filter((m) => m.status !== 'completed');
+      const completed = baseMatches.filter((m) => m.status === 'completed').slice(0, 10);
+      const selected = [...nonCompleted, ...completed];
+
       const matches = await Promise.all(
-        baseMatches.map(async (m) => {
+        selected.map(async (m) => {
           const state = await computeMatchState(m.id);
           return {
             ...m,

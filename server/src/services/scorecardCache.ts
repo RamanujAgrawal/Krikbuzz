@@ -1,4 +1,4 @@
-import type { BatterStat, BowlerStat } from '../types.js';
+import type { BatterStat, BowlerStat, InningsScore } from '../types.js';
 
 interface CachedInningsScorecard {
   batters: BatterStat[];
@@ -6,6 +6,7 @@ interface CachedInningsScorecard {
 }
 
 const cache = new Map<string, CachedInningsScorecard>();
+const inningsSummaryCache = new Map<string, InningsScore[]>();
 
 export function setScorecardCache(
   matchId: string,
@@ -20,4 +21,14 @@ export function getScorecardCache(
   innings: number
 ): CachedInningsScorecard | undefined {
   return cache.get(`${matchId}:${innings}`);
+}
+
+export function setInningsSummaryCache(matchId: string, scores: InningsScore[]): void {
+  if (scores.length > 0) {
+    inningsSummaryCache.set(matchId, scores);
+  }
+}
+
+export function getInningsSummaryCache(matchId: string): InningsScore[] | undefined {
+  return inningsSummaryCache.get(matchId);
 }
