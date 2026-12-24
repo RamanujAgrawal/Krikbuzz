@@ -1,12 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageSquare, Radio, Sparkles, Trophy } from 'lucide-react';
-import { ScoreboardHeader } from './components/ScoreboardHeader';
-import { AuthScreen } from './components/AuthScreen';
-import { MatchesHub } from './components/MatchesHub';
+import { Home, Trophy, Tv, User as UserIcon } from 'lucide-react';
+import { TopNavbar, type NavPage } from './components/TopNavbar';
+import { ScoreboardHero } from './components/ScoreboardHero';
+import { PlayerStatsPanel } from './components/PlayerStatsPanel';
 import { FeedTab } from './components/FeedTab';
+import { ScorecardTab } from './components/ScorecardTab';
 import { PredictTab } from './components/PredictTab';
 import { ChatTab } from './components/ChatTab';
 import { AskTab } from './components/AskTab';
+import { HomeView } from './components/HomeView';
+import { MatchesHub } from './components/MatchesHub';
+import { LeaderboardView } from './components/LeaderboardView';
+import { ProfileView } from './components/ProfileView';
+import { AuthScreen } from './components/AuthScreen';
 import { AdminDrawer } from './components/AdminDrawer';
 import type {
   BallEvent,
@@ -14,14 +20,20 @@ import type {
   InningsSummary,
   LeaderboardEntry,
   MatchState,
+  MatchSummary,
   PredictionRecord,
   User,
 } from './types';
 
-type Tab = 'feed' | 'predict' | 'chat' | 'ask';
+type MatchTab = 'overview' | 'commentary' | 'scorecard' | 'predictions' | 'chat' | 'ask';
+type DesktopCentreTab = 'commentary' | 'predictions' | 'scorecard';
+
 type RouteView =
+  | { kind: 'home' }
   | { kind: 'matches' }
   | { kind: 'match'; matchId: string }
+  | { kind: 'leaderboard' }
+  | { kind: 'profile' }
   | { kind: 'login' }
   | { kind: 'signup' };
 
@@ -34,14 +46,17 @@ function parseRoute(pathname: string): RouteView {
   if (pathname === '/login') return { kind: 'login' };
   if (pathname === '/signup') return { kind: 'signup' };
   if (pathname === '/matches') return { kind: 'matches' };
+  if (pathname === '/leaderboard') return { kind: 'leaderboard' };
+  if (pathname === '/profile') return { kind: 'profile' };
   const matchPrefix = pathname.match(/^\/matches\/([^/]+)$/);
   if (matchPrefix) return { kind: 'match', matchId: matchPrefix[1] };
-  return { kind: 'match', matchId: 'demo' };
+  return { kind: 'home' };
 }
 
 export function App() {
   const [route, setRoute] = useState<RouteView>(() => parseRoute(window.location.pathname));
-  const [activeTab, setActiveTab] = useState<Tab>('feed');
+  const [mobileTab, setMobileTab] = useState<MatchTab>('overview');
+  const [desktopTab, setDesktopTab] = useState<DesktopCentreTab>('commentary');
   const [adminDrawerOpen, setAdminDrawerOpen] = useState(false);
 
   const matchId = route.kind === 'match' ? route.matchId : 'demo';
@@ -54,12 +69,13 @@ export function App() {
       return null;
     }
   });
+  const [demoMatchSummary, setDemoMatchSummary] = useState<MatchSummary | null>(null);
   const [balls, setBalls] = useState<BallEvent[]>(() => {
     try {
       const raw = localStorage.getItem(CACHE_BALLS_KEY);
       return raw ? (JSON.parse(raw) as BallEvent[]) : [];
     } catch {
-      return null || [];
+      return [];
     }
   });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -92,6 +108,7 @@ export function App() {
       window.history.pushState({}, '', path);
     }
     setRoute(parseRoute(path));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
@@ -123,7 +140,8 @@ export function App() {
 
   const loadInitial = useCallback(async () => {
     try {
-      const [stateRes, ballsRes, chatRes, lbRes, sumRes] = await Promise.all([
+      const [matchesRes, stateRes, ballsRes, chatRes, lbRes, sumRes] = await Promise.all([
+        fetch('/api/matches'),
         fetch(`/api/matches/${matchId}`),
         fetch(`/api/matches/${matchId}/balls?since=0`),
         fetch(`/api/matches/${matchId}/chat`),
@@ -131,6 +149,11 @@ export function App() {
         fetch(`/api/matches/${matchId}/summaries`),
       ]);
 
+      if (matchesRes.ok) {
+        const mData = (await matchesRes.json()) as { matches: MatchSummary[] };
+        const demo = mData.matches?.find((m) => m.id === 'demo') || mData.matches?.[0] || null;
+        setDemoMatchSummary(demo);
+      }
       if (stateRes.ok) {
         const st = (await stateRes.json()) as MatchState;
         setMatchState(st);
@@ -321,9 +344,69 @@ export function App() {
     );
   }
 
-  if (route.kind === 'matches') {
-    return (
-      <>
+  const navPage: NavPage =
+    route.kind === 'home'
+      ? 'home'
+      : route.kind === 'matches'
+        ? 'matches'
+        : route.kind === 'leaderboard'
+          ? 'leaderboard'
+          : route.kind === 'profile'
+            ? 'profile'
+            : 'match';
+
+  const mobileMatchTabs: Array<{ id: MatchTab; label: string }> = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'commentary', label: 'Commentary' },
+    { id: 'scorecard', label: 'Scorecard' },
+    { id: 'predictions', label: 'Predictions' },
+    { id: 'chat', label: 'Chat' },
+    { id: 'ask', label: 'Ask AI' },
+  ];
+
+  const desktopCentreTabs: Array<{ id: DesktopCentreTab; label: string }> = [
+    { id: 'commentary', label: 'Commentary' },
+    { id: 'predictions', label: 'Predictions' },
+    { id: 'scorecard', label: 'Scorecard' },
+  ];
+
+  const bottomNavItems: Array<{ id: NavPage; label: string; path: string; icon: React.ReactNode }> = [
+    { id: 'home', label: 'Home', path: '/', icon: <Home className="h-4 w-4" /> },
+    { id: 'matches', label: 'Matches', path: '/matches', icon: <Tv className="h-4 w-4" /> },
+    { id: 'leaderboard', label: 'Leaderboard', path: '/leaderboard', icon: <Trophy className="h-4 w-4" /> },
+    { id: 'profile', label: 'Profile', path: '/profile', icon: <UserIcon className="h-4 w-4" /> },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#101522] pb-20 md:pb-8">
+      <TopNavbar
+        currentPage={navPage}
+        wsStatus={wsStatus}
+        user={user}
+        notificationsEnabled={notificationsEnabled}
+        onNavigate={navigate}
+        onToggleNotifications={handleToggleNotifications}
+        onOpenAdmin={() => setAdminDrawerOpen(true)}
+        onLogout={handleLogout}
+      />
+
+      {wsStatus === 'offline' && (
+        <div role="status" className="mx-auto mt-3 max-w-7xl px-4">
+          <div className="rounded-2xl border border-[#FF5B65]/40 bg-[#FF5B65]/10 px-4 py-2 text-xs text-red-200">
+            Offline — serving last cached scorecard. Missed balls will sync automatically when reconnected.
+          </div>
+        </div>
+      )}
+
+      {route.kind === 'home' && (
+        <HomeView
+          demoMatch={demoMatchSummary}
+          onWatchDemo={() => navigate('/matches/demo')}
+          onNavigate={navigate}
+        />
+      )}
+
+      {route.kind === 'matches' && (
         <MatchesHub
           user={user}
           onSelectMatch={(id) => navigate(`/matches/${id}`)}
@@ -331,85 +414,113 @@ export function App() {
           onLogout={handleLogout}
           onOpenAdmin={() => setAdminDrawerOpen(true)}
         />
-        <AdminDrawer
-          open={adminDrawerOpen}
-          matchId="demo"
-          token={token}
-          onClose={() => setAdminDrawerOpen(false)}
-        />
-      </>
-    );
-  }
-
-  const mobileTabs: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
-    { id: 'feed', label: 'Live', icon: <Radio className="h-4 w-4" /> },
-    { id: 'predict', label: 'Predict', icon: <Trophy className="h-4 w-4" /> },
-    { id: 'chat', label: 'Chat', icon: <MessageSquare className="h-4 w-4" /> },
-    { id: 'ask', label: 'Ask', icon: <Sparkles className="h-4 w-4" /> },
-  ];
-
-  const desktopMainTabs: Array<{ id: Exclude<Tab, 'chat'>; label: string; icon: React.ReactNode }> = [
-    { id: 'feed', label: 'Live Feed', icon: <Radio className="h-4 w-4" /> },
-    { id: 'predict', label: 'Predict & Leaderboard', icon: <Trophy className="h-4 w-4" /> },
-    { id: 'ask', label: 'Ask the Match', icon: <Sparkles className="h-4 w-4" /> },
-  ];
-
-  const desktopActiveTab = activeTab === 'chat' ? 'feed' : activeTab;
-
-  return (
-    <div className="min-h-screen bg-[#0B0F19] pb-20 lg:pb-8">
-      <ScoreboardHeader
-        matchState={matchState}
-        recentBalls={balls}
-        wsStatus={wsStatus}
-        user={user}
-        notificationsEnabled={notificationsEnabled}
-        onToggleNotifications={handleToggleNotifications}
-        onBackToMatches={() => navigate('/matches')}
-        onOpenAuth={() => navigate('/login')}
-        onLogout={handleLogout}
-        onOpenAdmin={() => setAdminDrawerOpen(true)}
-      />
-
-      {wsStatus === 'offline' && (
-        <div role="status" className="mx-auto mt-3 max-w-6xl px-3 sm:px-6">
-          <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2 text-xs text-red-200">
-            Offline — serving last cached scorecard. Missed deliveries will replay automatically on reconnect.
-          </div>
-        </div>
       )}
 
-      {/* Desktop (>=1024px): 2-column split (65% main tab content, 35% pinned Fan Chat) */}
-      <main className="mx-auto mt-4 max-w-6xl px-3 sm:px-6">
-        <div className="hidden lg:grid lg:grid-cols-12 lg:gap-5">
-          <div className="lg:col-span-8 space-y-4">
-            <nav aria-label="Match sections" className="inline-flex gap-1 rounded-2xl border border-[#1E293B] bg-[#131B2E] p-1">
-              {desktopMainTabs.map((t) => (
+      {route.kind === 'leaderboard' && (
+        <LeaderboardView leaderboard={leaderboard} user={user} />
+      )}
+
+      {route.kind === 'profile' && (
+        <ProfileView
+          user={user}
+          myPredictions={myPredictions}
+          leaderboard={leaderboard}
+          onOpenAuth={() => navigate('/login')}
+          onLogout={handleLogout}
+        />
+      )}
+
+      {route.kind === 'match' && (
+        <main className="mx-auto max-w-7xl px-4 py-4 space-y-5">
+          {/* Cyan Scoreboard Hero + Desktop Over Chart */}
+          <ScoreboardHero matchState={matchState} balls={balls} />
+
+          {/* Desktop 3-Column Match Centre (>=1024px) */}
+          <div className="hidden lg:grid lg:grid-cols-12 lg:gap-5 items-start">
+            {/* Left Column: Players & Commentary Summary */}
+            <aside className="lg:col-span-3 space-y-4">
+              <PlayerStatsPanel matchState={matchState} summaries={summaries} />
+            </aside>
+
+            {/* Centre Column: Horizontal Pill Tabs + Ball-by-Ball / Predictions / Scorecard */}
+            <section className="lg:col-span-5 space-y-4">
+              <div className="flex flex-wrap gap-1.5 rounded-full border border-[#2B354B]/70 bg-[#171D2D] p-1">
+                {desktopCentreTabs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setDesktopTab(t.id)}
+                    className={`flex-1 rounded-full py-2 text-xs font-bold transition ${
+                      desktopTab === t.id
+                        ? 'bg-[#B5F34D] text-[#101522]'
+                        : 'text-[#A3ACBD] hover:text-[#F5F7FA]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {desktopTab === 'commentary' && (
+                <FeedTab balls={balls} matchState={matchState} loading={loading} />
+              )}
+              {desktopTab === 'predictions' && (
+                <PredictTab
+                  matchState={matchState}
+                  myPredictions={myPredictions}
+                  leaderboard={leaderboard}
+                  user={user}
+                  token={token}
+                  onOpenAuth={() => navigate('/login')}
+                  onPredictionSubmitted={() => void fetchMyPredictions(token)}
+                />
+              )}
+              {desktopTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
+            </section>
+
+            {/* Right Column: Fan Chat + Ask the Match AI */}
+            <aside className="lg:col-span-4 space-y-4">
+              <ChatTab
+                matchId={matchId}
+                messages={messages}
+                user={user}
+                token={token}
+                onOpenAuth={() => navigate('/login')}
+              />
+              <AskTab matchId={matchId} />
+            </aside>
+          </div>
+
+          {/* Mobile / Tablet Match Centre (<1024px) */}
+          <div className="lg:hidden space-y-4">
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {mobileMatchTabs.map((t) => (
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                    desktopActiveTab === t.id
-                      ? 'bg-[#10B981] text-[#0B0F19]'
-                      : 'text-slate-300 hover:bg-[#1E293B] hover:text-white'
+                  onClick={() => setMobileTab(t.id)}
+                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
+                    mobileTab === t.id
+                      ? 'bg-[#54D4E8] text-[#101522]'
+                      : 'border border-[#2B354B] bg-[#171D2D] text-[#A3ACBD]'
                   }`}
                 >
-                  {t.icon}
                   {t.label}
                 </button>
               ))}
-            </nav>
+            </div>
 
-            {desktopActiveTab === 'feed' && (
-              <FeedTab
-                balls={balls}
-                matchState={matchState}
-                summaries={summaries}
-                loading={loading}
-              />
+            {mobileTab === 'overview' && (
+              <div className="space-y-4">
+                <PlayerStatsPanel matchState={matchState} summaries={summaries} />
+                <FeedTab balls={balls.slice(0, 8)} matchState={matchState} loading={loading} />
+              </div>
             )}
-            {desktopActiveTab === 'predict' && (
+            {mobileTab === 'commentary' && (
+              <FeedTab balls={balls} matchState={matchState} loading={loading} />
+            )}
+            {mobileTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
+            {mobileTab === 'predictions' && (
               <PredictTab
                 matchState={matchState}
                 myPredictions={myPredictions}
@@ -420,73 +531,43 @@ export function App() {
                 onPredictionSubmitted={() => void fetchMyPredictions(token)}
               />
             )}
-            {desktopActiveTab === 'ask' && <AskTab matchId={matchId} />}
+            {mobileTab === 'chat' && (
+              <ChatTab
+                matchId={matchId}
+                messages={messages}
+                user={user}
+                token={token}
+                onOpenAuth={() => navigate('/login')}
+              />
+            )}
+            {mobileTab === 'ask' && <AskTab matchId={matchId} />}
           </div>
+        </main>
+      )}
 
-          <aside className="lg:col-span-4 lg:sticky lg:top-40 lg:h-[calc(100vh-11rem)]">
-            <ChatTab
-              matchId={matchId}
-              messages={messages}
-              user={user}
-              token={token}
-              onOpenAuth={() => navigate('/login')}
-            />
-          </aside>
-        </div>
-
-        {/* Mobile / Tablet (<1024px): Single active tab */}
-        <div className="lg:hidden">
-          {activeTab === 'feed' && (
-            <FeedTab
-              balls={balls}
-              matchState={matchState}
-              summaries={summaries}
-              loading={loading}
-            />
-          )}
-          {activeTab === 'predict' && (
-            <PredictTab
-              matchState={matchState}
-              myPredictions={myPredictions}
-              leaderboard={leaderboard}
-              user={user}
-              token={token}
-              onOpenAuth={() => navigate('/login')}
-              onPredictionSubmitted={() => void fetchMyPredictions(token)}
-            />
-          )}
-          {activeTab === 'chat' && (
-            <ChatTab
-              matchId={matchId}
-              messages={messages}
-              user={user}
-              token={token}
-              onOpenAuth={() => navigate('/login')}
-            />
-          )}
-          {activeTab === 'ask' && <AskTab matchId={matchId} />}
-        </div>
-      </main>
-
-      {/* Mobile / Tablet Sticky Bottom Nav */}
+      {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 border-t border-[#1E293B] bg-[#0B0F19]/95 backdrop-blur-md lg:hidden"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-[#2B354B] bg-[#101522]/95 backdrop-blur-md md:hidden"
       >
         <div className="grid grid-cols-4">
-          {mobileTabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold ${
-                activeTab === t.id ? 'text-[#10B981]' : 'text-slate-400'
-              }`}
-            >
-              {t.icon}
-              <span>{t.label}</span>
-            </button>
-          ))}
+          {bottomNavItems.map((item) => {
+            const active =
+              navPage === item.id || (navPage === 'match' && item.id === 'matches');
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigate(item.path)}
+                className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold ${
+                  active ? 'text-[#B5F34D]' : 'text-[#A3ACBD]'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </nav>
 

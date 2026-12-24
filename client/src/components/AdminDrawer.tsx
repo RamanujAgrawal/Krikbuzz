@@ -92,7 +92,7 @@ export const AdminDrawer: React.FC<AdminDrawerProps> = ({ open, matchId, token, 
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Admin Simulation Controls">
-      <div className="h-full w-full max-w-sm border-l border-[#1E293B] bg-[#131B2E] p-5 shadow-2xl flex flex-col">
+      <div className="h-full w-full max-w-sm border-l border-[#2B354B] bg-[#171D2D] p-5 shadow-2xl flex flex-col">
         <div className="flex items-center justify-between border-b border-[#1E293B] pb-3.5">
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-[#F59E0B]" />

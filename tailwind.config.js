@@ -4,15 +4,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        pitch: {
-          950: '#0B0F19',
-          900: '#131B2E',
-          800: '#1E293B',
-          700: '#334155',
+        navy: {
+          950: '#101522',
+          900: '#171D2D',
+          800: '#20283A',
+          700: '#2B354B',
         },
+        limeaccent: '#B5F34D',
+        cyangrad: {
+          start: '#54D4E8',
+          end: '#72CDEB',
+        },
+        wicket: '#FF5B65',
       },
       fontFamily: {
-        sans: ['Inter', 'Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
       },
     },
   },

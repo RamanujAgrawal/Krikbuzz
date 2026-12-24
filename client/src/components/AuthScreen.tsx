@@ -77,30 +77,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] flex flex-col justify-center px-4 py-8">
+    <div className="min-h-screen bg-[#101522] flex flex-col justify-center px-4 py-8">
       <div className="mx-auto w-full max-w-[400px]">
         <button
           type="button"
           onClick={onBack}
-          className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white"
+          className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#A3ACBD] hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Live Match
         </button>
 
-        <div className="rounded-2xl border border-[#1E293B] bg-[#131B2E] p-6 sm:p-7">
+        <div className="rounded-[22px] border border-[#2B354B]/70 bg-[#171D2D] p-6 sm:p-7 shadow-2xl">
           {/* Wordmark */}
-          <div className="mb-6 flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#10B981] text-sm font-black text-[#0B0F19]">
-              K
+          <div className="mb-5 flex items-center gap-1.5">
+            <span className="text-lg font-black tracking-tight text-[#F5F7FA]">KRIKBUZZ</span>
+            <span className="rounded-md bg-[#B5F34D] px-1.5 py-0.5 text-[11px] font-black text-[#101522]">
+              LIVE
             </span>
-            <div className="flex items-center gap-2">
-              <span className="text-lg font-bold tracking-tight text-white">Krikbuzz Live</span>
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#10B981] opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#10B981]" />
-              </span>
-            </div>
           </div>
 
           <h1 className="text-xl font-bold text-white">
@@ -182,12 +176,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#10B981] text-sm font-bold text-[#0B0F19] transition hover:bg-emerald-400 disabled:opacity-70"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#B5F34D] text-sm font-black text-[#101522] transition hover:brightness-110 disabled:opacity-70"
             >
               {loading ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
+              ) : isSignup ? (
+                'Sign Up'
               ) : (
-                'Enter Live Match'
+                'Login'
               )}
             </button>
           </form>

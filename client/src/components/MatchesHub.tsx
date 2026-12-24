@@ -42,58 +42,11 @@ export const MatchesHub: React.FC<MatchesHubProps> = ({
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#0B0F19]">
-      <header className="border-b border-[#1E293B] bg-[#131B2E]">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#10B981] text-sm font-black text-[#0B0F19]">
-              K
-            </span>
-            <span className="text-base font-bold text-white">Krikbuzz Live</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {user?.role === 'admin' && (
-              <button
-                type="button"
-                onClick={onOpenAdmin}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-1.5 text-xs font-semibold text-[#F59E0B] hover:bg-[#F59E0B]/20"
-              >
-                <Shield className="h-3.5 w-3.5" />
-                Admin
-              </button>
-            )}
-
-            {user ? (
-              <div className="flex items-center gap-2 rounded-xl border border-[#1E293B] bg-[#0B0F19] px-3 py-1.5">
-                <span className="text-xs font-medium text-slate-200">{user.name}</span>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  aria-label="Log out"
-                  className="text-slate-400 hover:text-[#EF4444]"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                className="rounded-xl bg-[#10B981] px-3.5 py-1.5 text-xs font-bold text-[#0B0F19] hover:bg-emerald-400"
-              >
-                Sign In
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-4xl px-4 py-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h1 className="text-lg font-bold text-white">Live & Featured Matches</h1>
-          <span className="text-xs text-slate-400">Tap a match to enter</span>
-        </div>
+    <div className="mx-auto max-w-4xl px-4 py-6">
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="text-lg font-bold text-[#F5F7FA]">Live & Featured Matches</h1>
+        <span className="text-xs text-[#A3ACBD]">Tap a match to enter</span>
+      </div>
 
         {loading ? (
           <div className="grid gap-4 sm:grid-cols-2" aria-busy="true">
@@ -180,7 +133,6 @@ export const MatchesHub: React.FC<MatchesHubProps> = ({
             })}
           </div>
         )}
-      </main>
     </div>
   );
 };

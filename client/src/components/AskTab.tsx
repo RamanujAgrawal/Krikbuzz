@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mic, MicOff, Send, Sparkles } from 'lucide-react';
+import { Bot, Mic, MicOff, Send } from 'lucide-react';
 
 interface AskTabProps {
   matchId: string;
@@ -14,8 +14,8 @@ interface QAItem {
 
 const QUICK_PROMPTS = [
   'Top scorer?',
-  'Best bowler?',
-  'Last over summary',
+  'Run rate?',
+  'How many wickets?',
   'Total sixes?',
 ];
 
@@ -103,95 +103,101 @@ export const AskTab: React.FC<AskTabProps> = ({ matchId }) => {
   }
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-2xl border border-[#1E293B] bg-[#131B2E] p-4">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#10B981]" />
-          <h2 className="text-base font-bold text-white">Ask the Match</h2>
-        </div>
-
-        {/* Quick-Prompt Chips */}
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {QUICK_PROMPTS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => void submitQuestion(s)}
-              className="rounded-full border border-[#1E293B] bg-[#0B0F19] px-3 py-1 text-xs text-slate-300 transition hover:border-[#10B981]/60 hover:text-white"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-
-        {/* Input with circular mic button inside right */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitQuestion(question);
-          }}
-          className="mt-3 flex gap-2"
-        >
-          <div className="relative flex-1">
-            <label htmlFor="ask-input" className="sr-only">
-              Ask a question about the match
-            </label>
-            <input
-              id="ask-input"
-              type="text"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask e.g. Top scorer?"
-              className="h-11 w-full rounded-xl border border-[#1E293B] bg-[#0B0F19] pl-3.5 pr-11 text-sm text-white placeholder-slate-500 focus:border-[#10B981] focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleVoiceInput}
-              aria-label="Voice ask the match"
-              title="Voice Ask the Match"
-              className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full transition ${
-                listening
-                  ? 'bg-[#EF4444] text-white animate-pulse'
-                  : 'bg-[#1E293B] text-slate-300 hover:text-white'
-              }`}
-            >
-              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            </button>
+    <div className="rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#B5F34D]/15 text-[#B5F34D]">
+            <Bot className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold text-[#F5F7FA]">Krikbuzz AI</h2>
+            <p className="text-[11px] text-[#A3ACBD]">Match-aware assistant</p>
           </div>
+        </div>
+        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B5F34D]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#B5F34D]" />
+          Connected
+        </span>
+      </div>
+
+      {/* Quick-Prompt Chips */}
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_PROMPTS.map((s) => (
           <button
-            type="submit"
-            disabled={loading}
-            aria-label="Ask question"
-            className="flex h-11 items-center justify-center rounded-xl bg-[#10B981] px-4 text-[#0B0F19] hover:bg-emerald-400 disabled:opacity-50"
+            key={s}
+            type="button"
+            onClick={() => void submitQuestion(s)}
+            className="rounded-full border border-[#2B354B] bg-[#20283A] px-3 py-1 text-[11px] font-medium text-[#F5F7FA] transition hover:border-[#54D4E8]"
           >
-            <Send className="h-4 w-4" />
+            {s}
           </button>
-        </form>
+        ))}
+      </div>
 
-        {error && (
-          <div role="alert" className="mt-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-red-300">
-            {error}
-          </div>
-        )}
-      </section>
-
-      <div className="space-y-3" aria-live="polite">
-        {loading && (
-          <div className="h-20 animate-pulse rounded-2xl border border-[#1E293B] bg-[#131B2E]" />
-        )}
+      {/* History */}
+      <div className="space-y-2.5 max-h-[260px] overflow-y-auto" aria-live="polite">
+        {loading && <div className="h-16 animate-pulse rounded-2xl bg-[#20283A]" />}
         {history.map((item) => (
-          <article
-            key={item.id}
-            className="rounded-2xl border border-[#1E293B] bg-[#131B2E] p-4"
-          >
-            <p className="text-xs font-semibold text-[#10B981]">Q: {item.question}</p>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-100">{item.answer}</p>
-            <p className="mt-2 text-[11px] text-slate-500">
-              {item.isRefusal ? 'Not found in match ball log' : 'Grounded in match ball data'}
-            </p>
+          <article key={item.id} className="space-y-1.5">
+            <div className="ml-auto max-w-[85%] rounded-2xl bg-[#54D4E8]/15 px-3 py-2 text-xs text-[#F5F7FA]">
+              {item.question}
+            </div>
+            <div className="rounded-2xl bg-[#20283A] p-3 text-xs leading-relaxed text-[#F5F7FA]">
+              <p>{item.answer}</p>
+              <p className="mt-1.5 text-[10px] text-[#B5F34D]">
+                {item.isRefusal ? 'Not in stored match log' : '✓ Based on live match data'}
+              </p>
+            </div>
           </article>
         ))}
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-[#FF5B65]/40 bg-[#FF5B65]/10 px-3 py-2 text-xs text-red-200">
+          {error}
+        </div>
+      )}
+
+      {/* Input */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submitQuestion(question);
+        }}
+        className="flex gap-2"
+      >
+        <div className="relative flex-1">
+          <label htmlFor="ask-input" className="sr-only">
+            Ask anything about the match
+          </label>
+          <input
+            id="ask-input"
+            type="text"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask anything..."
+            className="h-10 w-full rounded-full border border-[#2B354B] bg-[#101522] pl-4 pr-10 text-xs text-[#F5F7FA] placeholder-[#A3ACBD] focus:border-[#54D4E8] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleVoiceInput}
+            aria-label="Voice ask the match"
+            className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full transition ${
+              listening ? 'bg-[#FF5B65] text-white animate-pulse' : 'bg-[#20283A] text-[#A3ACBD] hover:text-white'
+            }`}
+          >
+            {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+        <button
+          type="submit"
+          disabled={loading}
+          aria-label="Ask question"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#B5F34D] text-[#101522] hover:brightness-110 disabled:opacity-50"
+        >
+          <Send className="h-4 w-4" />
+        </button>
+      </form>
     </div>
   );
 };

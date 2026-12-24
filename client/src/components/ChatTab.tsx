@@ -71,11 +71,11 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   }
 
   return (
-    <div className="flex flex-col rounded-2xl border border-[#1E293B] bg-[#131B2E] overflow-hidden h-full">
-      <div className="border-b border-[#1E293B] px-4 py-3 flex items-center justify-between">
+    <div className="flex flex-col rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] overflow-hidden">
+      <div className="border-b border-[#2B354B] px-4 py-3 flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-bold text-white">Fan Chat</h2>
-          <p className="text-[11px] text-slate-400">AI-moderated · 5 msgs / 10s</p>
+          <h2 className="text-sm font-bold text-[#F5F7FA]">Fan Chat</h2>
+          <p className="text-[11px] text-[#A3ACBD]">AI-moderated · 5 msgs / 10s</p>
         </div>
         {cooldownSec > 0 && (
           <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#F59E0B] tabular-nums">
@@ -85,12 +85,12 @@ export const ChatTab: React.FC<ChatTabProps> = ({
       </div>
 
       <div
-        className="flex-1 space-y-2 overflow-y-auto p-3.5 max-h-[460px] min-h-[260px]"
+        className="flex-1 space-y-2 overflow-y-auto p-3.5 max-h-[340px] min-h-[220px]"
         aria-live="polite"
         aria-label="Fan chat messages"
       >
         {messages.length === 0 ? (
-          <p className="py-10 text-center text-xs text-slate-400">
+          <p className="py-8 text-center text-xs text-[#A3ACBD]">
             No messages yet. Start cheering for your team!
           </p>
         ) : (
@@ -103,19 +103,19 @@ export const ChatTab: React.FC<ChatTabProps> = ({
             return (
               <div
                 key={m.id}
-                className={`rounded-xl px-3 py-2 text-xs ${
+                className={`rounded-2xl px-3 py-2 text-xs ${
                   isMe
-                    ? 'border border-[#10B981]/30 bg-[#10B981]/10'
-                    : 'border border-[#1E293B] bg-[#0B0F19]'
+                    ? 'border border-[#B5F34D]/30 bg-[#B5F34D]/10'
+                    : 'bg-[#20283A]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`font-semibold ${isMe ? 'text-[#10B981]' : 'text-slate-300'}`}>
+                  <span className={`font-semibold ${isMe ? 'text-[#B5F34D]' : 'text-[#54D4E8]'}`}>
                     {m.userName}
                   </span>
-                  <span className="text-[10px] text-slate-500 tabular-nums">{time}</span>
+                  <span className="text-[10px] text-[#A3ACBD] tabular-nums">{time}</span>
                 </div>
-                <p className="mt-0.5 text-sm text-slate-100 break-words">{m.text}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#F5F7FA] break-words">{m.text}</p>
               </div>
             );
           })
@@ -125,14 +125,14 @@ export const ChatTab: React.FC<ChatTabProps> = ({
       {modToast && (
         <div
           role="alert"
-          className="mx-3.5 mb-2 flex items-center gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-red-300"
+          className="mx-3.5 mb-2 flex items-center gap-2 rounded-xl border border-[#FF5B65]/40 bg-[#FF5B65]/10 px-3 py-2 text-xs text-red-200"
         >
-          <ShieldAlert className="h-4 w-4 shrink-0 text-[#EF4444]" />
+          <ShieldAlert className="h-4 w-4 shrink-0 text-[#FF5B65]" />
           <span>{modToast}</span>
         </div>
       )}
 
-      <form onSubmit={handleSend} className="border-t border-[#1E293B] p-3 flex gap-2">
+      <form onSubmit={handleSend} className="border-t border-[#2B354B] p-3 flex gap-2">
         <label htmlFor="chat-input" className="sr-only">
           Chat message
         </label>
@@ -141,14 +141,14 @@ export const ChatTab: React.FC<ChatTabProps> = ({
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={user ? 'Say something...' : 'Sign in to join fan chat'}
-          className="flex-1 rounded-xl border border-[#1E293B] bg-[#0B0F19] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#10B981] focus:outline-none"
+          placeholder={user ? 'Type a message...' : 'Sign in to join fan chat'}
+          className="flex-1 rounded-full border border-[#2B354B] bg-[#101522] px-4 py-2 text-xs text-[#F5F7FA] placeholder-[#A3ACBD] focus:border-[#54D4E8] focus:outline-none"
         />
         <button
           type="submit"
           disabled={sending || cooldownSec > 0}
           aria-label="Send message"
-          className="inline-flex items-center justify-center rounded-xl bg-[#10B981] px-3.5 py-2 text-[#0B0F19] hover:bg-emerald-400 disabled:opacity-40"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[#B5F34D] text-[#101522] transition hover:brightness-110 disabled:opacity-40"
         >
           <Send className="h-4 w-4" />
         </button>

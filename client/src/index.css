@@ -4,13 +4,18 @@
 
 @layer base {
   body {
-    font-family: Inter, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #0B0F19;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #101522;
+    color: #F5F7FA;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.scoreboard-gradient {
+  background: linear-gradient(135deg, #54D4E8 0%, #72CDEB 100%);
 }
 
 ::-webkit-scrollbar {
@@ -21,6 +26,6 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1E293B;
+  background: #2B354B;
   border-radius: 9999px;
 }
