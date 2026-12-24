@@ -73,10 +73,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   return (
     <div className="flex flex-col rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] overflow-hidden">
       <div className="border-b border-[#2B354B] px-4 py-3 flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-bold text-[#F5F7FA]">Fan Chat</h2>
-          <p className="text-[11px] text-[#A3ACBD]">AI-moderated · 5 msgs / 10s</p>
-        </div>
+        <h2 className="text-sm font-bold text-[#F5F7FA]">Fan Chat</h2>
         {cooldownSec > 0 && (
           <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#F59E0B] tabular-nums">
             Wait {cooldownSec}s
