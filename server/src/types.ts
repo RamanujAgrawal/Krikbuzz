@@ -7,7 +7,7 @@ export interface User {
   role: Role;
 }
 
-export type MatchSource = 'simulator' | 'sportmonks';
+export type MatchSource = 'simulator' | 'apish';
 
 export interface Match {
   id: string;

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import http from 'http';
 import request from 'supertest';
 import { WebSocket } from 'ws';
@@ -7,11 +7,12 @@ import { initDb, setDbForTest } from '../server/src/db.js';
 import { createApp } from '../server/src/app.js';
 import { wsHub } from '../server/src/wsHub.js';
 import {
-  mapSportmonksStatus,
-  normalizeSportmonksBall,
-  normalizeSportmonksFixture,
-  parseSportmonksOverBall,
-} from '../server/src/providers/SportmonksProvider.js';
+  ApiShCricbuzzProvider,
+  mapApiShStatus,
+  normalizeApiShDelivery,
+  normalizeApiShMatch,
+  parseApiShOverBall,
+} from '../server/src/providers/ApiShCricbuzzProvider.js';
 import type { CricketProvider } from '../server/src/providers/CricketProvider.js';
 import { MatchIngestionService } from '../server/src/services/MatchIngestionService.js';
 
@@ -44,64 +45,111 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  vi.unstubAllGlobals();
   await wsHub.close();
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-describe('Sportmonks Provider Normalization', () => {
-  it('parses Sportmonks ball notation and statuses accurately', () => {
-    expect(parseSportmonksOverBall('0.1')).toEqual({ over: 1, ballInOver: 1 });
-    expect(parseSportmonksOverBall('18.6')).toEqual({ over: 19, ballInOver: 6 });
+describe('API.SH Cricbuzz Provider Normalization & Auth', () => {
+  it('parses API.SH over.ball notation and match statuses accurately', () => {
+    expect(parseApiShOverBall('0.1')).toEqual({ over: 1, ballInOver: 1 });
+    expect(parseApiShOverBall('18.6')).toEqual({ over: 19, ballInOver: 6 });
+    expect(parseApiShOverBall('invalid')).toBeNull();
 
-    expect(mapSportmonksStatus('1st Innings', true)).toBe('live');
-    expect(mapSportmonksStatus('Finished', false)).toBe('completed');
-    expect(mapSportmonksStatus('NS', false)).toBe('upcoming');
+    expect(mapApiShStatus('In Progress', 'India opt to bat')).toBe('live');
+    expect(mapApiShStatus('Complete', 'India won by 5 wkts')).toBe('completed');
+    expect(mapApiShStatus('Preview', 'Starts at 19:30')).toBe('upcoming');
   });
 
-  it('normalizes Sportmonks fixture and ball payloads', () => {
-    const match = normalizeSportmonksFixture({
-      id: 999,
-      type: 'T20I',
-      status: '1st Innings',
-      live: true,
-      localteam_id: 10,
-      visitorteam_id: 20,
-      localteam: { id: 10, name: 'India', code: 'IND' },
-      visitorteam: { id: 20, name: 'England', code: 'ENG' },
-      venue: { name: 'Eden Gardens', city: 'Kolkata' },
-      runs: [{ team_id: 10, inning: 1, score: 42, overs: 4.2 }],
+  it('normalizes API.SH match payloads and separates structured deliveries from commentary-only text', () => {
+    const match = normalizeApiShMatch({
+      match_id: 88123,
+      description: '1st T20I',
+      format: 'T20',
+      state: 'In Progress',
+      status: 'India 45/1 (5.2 ov)',
+      team1: { id: 2, name: 'India', short_name: 'IND' },
+      team2: { id: 4, name: 'Australia', short_name: 'AUS' },
+      venue: { ground: 'Wankhede Stadium', city: 'Mumbai' },
     });
 
-    expect(match.externalId).toBe('999');
+    expect(match.externalId).toBe('88123');
     expect(match.teamAShort).toBe('IND');
     expect(match.status).toBe('live');
-    expect(match.battingTeam).toBe('India');
-    expect(match.venue).toBe('Eden Gardens, Kolkata');
+    expect(match.venue).toBe('Wankhede Stadium, Mumbai');
 
-    const ball = normalizeSportmonksBall({
-      id: 5001,
-      ball: '0.4',
-      scoreboard: 'S1',
-      batsman: { fullname: 'Virat Kohli' },
-      bowler: { fullname: 'Jofra Archer' },
-      score: { name: 'Four', runs: 4, four: true, ball: true },
+    // Structured delivery (matching real API.SH commentary item) -> normalized
+    const structured = normalizeApiShDelivery({
+      timestamp: 1798112375349,
+      innings_id: 1,
+      over: 0.4,
+      batter: { id: 14114, name: 'Virat Kohli' },
+      bowler: { id: 15661, name: 'Mitchell Starc' },
+      events: ['four'],
+      text: 'Mitchell Starc to Virat Kohli, FOUR, crisp cover drive!',
     });
+    expect(structured).not.toBeNull();
+    expect(structured!.over).toBe(1);
+    expect(structured!.ballInOver).toBe(4);
+    expect(structured!.runsOffBat).toBe(4);
 
-    expect(ball.externalEventId).toBe('5001');
-    expect(ball.over).toBe(1);
-    expect(ball.ballInOver).toBe(4);
-    expect(ball.runsOffBat).toBe(4);
-    expect(ball.isLegal).toBe(true);
-    expect(ball.isWicket).toBe(false);
+    // Commentary-only event (no bowler/over) -> must NOT fabricate a delivery
+    const commOnly = normalizeApiShDelivery({
+      timestamp: 1798118777623,
+      over: null,
+      batter: null,
+      bowler: null,
+      text: 'Drinks break on the field.',
+    });
+    expect(commOnly).toBeNull();
+  });
+
+  it('sends x-api-key header to configured API.SH base URL and tracks request count', async () => {
+    process.env.CRICKET_API_KEY = 'test-apish-key';
+    process.env.CRICKET_API_BASE_URL = 'https://api.api.sh/cricbuzz/v1';
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        matches: [
+          {
+            matchId: 777,
+            matchFormat: 'T20',
+            state: 'In Progress',
+            status: 'Live',
+            team1: { teamName: 'India', teamSName: 'IND' },
+            team2: { teamName: 'England', teamSName: 'ENG' },
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const provider = new ApiShCricbuzzProvider();
+    expect(provider.isConfigured()).toBe(true);
+    const matches = await provider.fetchMatches();
+    expect(matches).toHaveLength(1);
+    expect(matches[0].externalId).toBe('777');
+    expect(provider.getRequestCount()).toBe(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.api.sh/cricbuzz/v1/matches',
+      expect.objectContaining({
+        headers: expect.objectContaining({ 'x-api-key': 'test-apish-key' }),
+      })
+    );
+
+    delete process.env.CRICKET_API_KEY;
+    delete process.env.CRICKET_API_BASE_URL;
   });
 });
 
-describe('MatchIngestionService Deduplication, Replay & Guardrails', () => {
-  it('ingests real matches, deduplicates repeated deliveries, replays via WS, and blocks manual simulate', async () => {
+describe('MatchIngestionService Deduplication, Replay & Guardrails (API.SH)', () => {
+  it('ingests API.SH matches, keeps commentary-only separate, deduplicates deliveries, replays via WS, and blocks manual simulate', async () => {
     let callCount = 0;
     const mockProvider: CricketProvider = {
-      name: 'sportmonks',
+      name: 'apish',
       isConfigured: () => true,
+      getRequestCount: () => callCount * 2,
       fetchMatches: async () => [
         {
           externalId: '999',
@@ -113,27 +161,11 @@ describe('MatchIngestionService Deduplication, Replay & Guardrails', () => {
           format: 'T20I',
           oversLimit: 20,
           status: 'live',
-          providerStatus: '1st Innings',
+          providerStatus: 'In Progress',
           currentInnings: 1,
           battingTeam: 'India',
           bowlingTeam: 'England',
           venue: 'Eden Gardens, Kolkata',
-        },
-        {
-          externalId: '1000',
-          title: 'Australia vs South Africa',
-          teamA: 'Australia',
-          teamB: 'South Africa',
-          teamAShort: 'AUS',
-          teamBShort: 'RSA',
-          format: 'ODI',
-          oversLimit: 50,
-          status: 'upcoming',
-          providerStatus: 'NS',
-          currentInnings: 1,
-          battingTeam: 'Australia',
-          bowlingTeam: 'South Africa',
-          venue: 'MCG',
         },
       ],
       fetchMatchDetails: async (externalId) => {
@@ -202,13 +234,16 @@ describe('MatchIngestionService Deduplication, Replay & Guardrails', () => {
             format: 'T20I',
             oversLimit: 20,
             status: 'live',
-            providerStatus: '1st Innings',
+            providerStatus: 'In Progress',
             currentInnings: 1,
             battingTeam: 'India',
             bowlingTeam: 'England',
             venue: 'Eden Gardens, Kolkata',
           },
           deliveries,
+          providerCommentary: [
+            { externalId: 'comm-only-1', text: 'Play resumes after drinks break.' },
+          ],
         };
       },
     };
@@ -216,21 +251,22 @@ describe('MatchIngestionService Deduplication, Replay & Guardrails', () => {
     const ingestion = new MatchIngestionService(mockProvider);
     const status1 = await ingestion.syncOnce();
     expect(status1.status).toBe('ok');
-    expect(status1.matchesSynced).toBe(2);
+    expect(status1.provider).toBe('apish');
     expect(status1.ballsIngested).toBe(2);
+    expect(ingestion.getProviderCommentary('apish-999')).toHaveLength(1);
 
     // Second sync returns ev-1, ev-2 (duplicates) + ev-3 (new)
     const status2 = await ingestion.syncOnce();
     expect(status2.ballsIngested).toBe(3);
 
-    // Verify balls stored with seq 1, 2, 3 (no duplicates)
-    const ballsRes = await request(baseUrl).get('/api/matches/sm-999/balls?since=0');
+    // Verify balls stored with seq 1, 2, 3 (commentary-only did NOT get a ball seq)
+    const ballsRes = await request(baseUrl).get('/api/matches/apish-999/balls?since=0');
     expect(ballsRes.status).toBe(200);
     expect(ballsRes.body.balls.map((b: { seq: number }) => b.seq)).toEqual([1, 2, 3]);
 
     // Verify WS replay since=1 delivers seq 2 and 3 in order
     const replayed: number[] = [];
-    const ws = new WebSocket(`${wsBaseUrl}?matchId=sm-999&since=1`);
+    const ws = new WebSocket(`${wsBaseUrl}?matchId=apish-999&since=1`);
     await new Promise<void>((resolve, reject) => {
       ws.on('message', (raw) => {
         const msg = JSON.parse(raw.toString());
@@ -244,9 +280,9 @@ describe('MatchIngestionService Deduplication, Replay & Guardrails', () => {
     ws.close();
     expect(replayed).toEqual([2, 3]);
 
-    // Verify manual simulation is rejected for real matches (400)
+    // Verify manual simulation is rejected for API.SH real matches (400)
     const simReal = await request(baseUrl)
-      .post('/api/matches/sm-999/simulate')
+      .post('/api/matches/apish-999/simulate')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(simReal.status).toBe(400);
 
@@ -257,12 +293,13 @@ describe('MatchIngestionService Deduplication, Replay & Guardrails', () => {
     expect(simDemo.status).toBe(201);
   });
 
-  it('handles provider outages gracefully without crashing', async () => {
+  it('handles API.SH provider outages gracefully without crashing', async () => {
     const failingProvider: CricketProvider = {
-      name: 'sportmonks',
+      name: 'apish',
       isConfigured: () => true,
+      getRequestCount: () => 1,
       fetchMatches: async () => {
-        throw new Error('Sportmonks HTTP 503');
+        throw new Error('API.SH HTTP 503');
       },
       fetchMatchDetails: async () => null,
     };

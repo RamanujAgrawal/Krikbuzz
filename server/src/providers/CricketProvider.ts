@@ -32,16 +32,27 @@ export interface NormalizedDelivery {
   isWicket: boolean;
   wicketType: string | null;
   dismissedPlayer: string | null;
+  commentary?: string;
+}
+
+export interface ProviderCommentaryItem {
+  externalId: string;
+  innings?: number;
+  overText?: string;
+  text: string;
+  timestamp?: string;
 }
 
 export interface NormalizedMatchDetail {
   match: NormalizedMatch;
   deliveries: NormalizedDelivery[];
+  providerCommentary: ProviderCommentaryItem[];
 }
 
 export interface CricketProvider {
-  readonly name: 'sportmonks';
+  readonly name: 'apish';
   isConfigured(): boolean;
+  getRequestCount(): number;
   fetchMatches(): Promise<NormalizedMatch[]>;
   fetchMatchDetails(externalId: string): Promise<NormalizedMatchDetail | null>;
 }

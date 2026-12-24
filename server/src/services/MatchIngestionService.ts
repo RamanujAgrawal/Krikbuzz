@@ -1,16 +1,21 @@
 import { getDb } from '../db.js';
-import type { CricketProvider, NormalizedMatch } from '../providers/CricketProvider.js';
-import { SportmonksProvider } from '../providers/SportmonksProvider.js';
+import type {
+  CricketProvider,
+  NormalizedMatch,
+  ProviderCommentaryItem,
+} from '../providers/CricketProvider.js';
+import { ApiShCricbuzzProvider } from '../providers/ApiShCricbuzzProvider.js';
 import { ballEventService } from './BallEventService.js';
 
 export interface ProviderSyncStatus {
-  provider: 'sportmonks';
+  provider: 'apish';
   configured: boolean;
   status: 'unconfigured' | 'idle' | 'syncing' | 'ok' | 'error';
   lastSyncedAt: string | null;
   lastError: string | null;
   matchesSynced: number;
   ballsIngested: number;
+  requestsUsed: number;
   intervalMs: number;
 }
 
@@ -18,18 +23,20 @@ export class MatchIngestionService {
   private provider: CricketProvider;
   private pollTimer: NodeJS.Timeout | null = null;
   private syncing = false;
+  private providerCommentaryMap = new Map<string, ProviderCommentaryItem[]>();
   private status: ProviderSyncStatus = {
-    provider: 'sportmonks',
+    provider: 'apish',
     configured: false,
     status: 'unconfigured',
     lastSyncedAt: null,
     lastError: null,
     matchesSynced: 0,
     ballsIngested: 0,
-    intervalMs: 15000,
+    requestsUsed: 0,
+    intervalMs: 30000,
   };
 
-  constructor(provider: CricketProvider = new SportmonksProvider()) {
+  constructor(provider: CricketProvider = new ApiShCricbuzzProvider()) {
     this.provider = provider;
     this.status.configured = this.provider.isConfigured();
     this.status.status = this.status.configured ? 'idle' : 'unconfigured';
@@ -43,15 +50,20 @@ export class MatchIngestionService {
 
   getStatus(): ProviderSyncStatus {
     this.status.configured = this.provider.isConfigured();
+    this.status.requestsUsed = this.provider.getRequestCount();
     if (!this.status.configured) {
       this.status.status = 'unconfigured';
     }
     return { ...this.status };
   }
 
+  getProviderCommentary(matchId: string): ProviderCommentaryItem[] {
+    return this.providerCommentaryMap.get(matchId) || [];
+  }
+
   private async upsertMatch(m: NormalizedMatch): Promise<string> {
     const db = getDb();
-    const internalId = `sm-${m.externalId}`;
+    const internalId = `apish-${m.externalId}`;
     const now = new Date().toISOString();
 
     const existing = await db.execute({
@@ -66,7 +78,7 @@ export class MatchIngestionService {
           format, overs_limit, status, current_innings, cycle,
           batting_team, bowling_team, venue, source, external_id,
           last_synced_at, provider_status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 'sportmonks', ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 'apish', ?, ?, ?, ?)`,
         args: [
           internalId,
           m.title,
@@ -130,13 +142,14 @@ export class MatchIngestionService {
       for (const m of matches) {
         const internalId = await this.upsertMatch(m);
 
-        // Fetch ball-by-ball details for live matches (and completed matches with 0 local balls)
-        const shouldFetchBalls = m.status === 'live';
-        if (shouldFetchBalls) {
+        if (m.status === 'live') {
           try {
             const detail = await this.provider.fetchMatchDetails(m.externalId);
             if (detail) {
               await this.upsertMatch(detail.match);
+              if (detail.providerCommentary.length > 0) {
+                this.providerCommentaryMap.set(internalId, detail.providerCommentary);
+              }
               for (const d of detail.deliveries) {
                 const res = await ballEventService.ingestBall(internalId, {
                   innings: d.innings,
@@ -152,6 +165,7 @@ export class MatchIngestionService {
                   isWicket: d.isWicket,
                   wicketType: d.wicketType,
                   dismissedPlayer: d.dismissedPlayer,
+                  commentary: d.commentary,
                   externalEventId: d.externalEventId,
                 });
                 if (!res.deduplicated) {
@@ -170,9 +184,11 @@ export class MatchIngestionService {
       this.status.lastError = null;
       this.status.matchesSynced = matches.length;
       this.status.ballsIngested += newBallsCount;
+      this.status.requestsUsed = this.provider.getRequestCount();
     } catch (err) {
       this.status.status = 'error';
-      this.status.lastError = (err as Error).message || 'Provider sync failed';
+      this.status.lastError = (err as Error).message || 'API.SH sync failed';
+      this.status.requestsUsed = this.provider.getRequestCount();
     } finally {
       this.syncing = false;
     }
@@ -180,9 +196,9 @@ export class MatchIngestionService {
     return this.getStatus();
   }
 
-  startPolling(intervalMs = 15000): void {
+  startPolling(intervalMs = 30000): void {
     if (this.pollTimer) return;
-    const safeMs = Math.max(5000, intervalMs);
+    const safeMs = Math.max(10000, intervalMs);
     this.status.intervalMs = safeMs;
 
     if (this.provider.isConfigured()) {

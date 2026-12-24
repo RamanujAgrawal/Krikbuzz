@@ -643,7 +643,7 @@ export function App() {
       <AdminDrawer
         open={adminDrawerOpen}
         matchId={matchId}
-        matchSource={matchState?.match.source || (matchId === 'demo' ? 'simulator' : 'sportmonks')}
+        matchSource={matchState?.match.source || (matchId === 'demo' ? 'simulator' : 'apish')}
         token={token}
         onClose={() => setAdminDrawerOpen(false)}
       />

@@ -388,6 +388,12 @@ export function createApp() {
     }
   });
 
+  // Provider commentary (commentary-only events stored separately from structured deliveries)
+  app.get('/api/matches/:id/provider-commentary', async (req, res) => {
+    const commentary = matchIngestionService.getProviderCommentary(String(req.params.id));
+    res.json({ commentary });
+  });
+
   // Provider synchronization status & manual sync (Admin only)
   app.get('/api/admin/provider-status', requireAuth, requireAdmin, (_req, res) => {
     res.json(matchIngestionService.getStatus());

@@ -49,7 +49,7 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
               {match.status === 'live' ? 'LIVE' : match.status.toUpperCase()}
             </span>
             <span className="rounded-full bg-[#101522] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#B5F34D]">
-              {match.source === 'sportmonks' ? 'REAL MATCH' : 'DEMO MATCH'}
+              {match.source === 'apish' ? 'REAL MATCH' : 'DEMO MATCH'}
             </span>
           </div>
           <span className="text-xs font-bold text-[#101522]/80">

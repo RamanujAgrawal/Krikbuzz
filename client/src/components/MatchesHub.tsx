@@ -64,7 +64,7 @@ export const MatchesHub: React.FC<MatchesHubProps> = ({
               const inn1 = m.inningsList?.find((i) => i.innings === 1);
               const inn2 = m.inningsList?.find((i) => i.innings === 2);
               const activeSb = m.scoreboard;
-              const isDemo = m.source !== 'sportmonks';
+              const isDemo = m.source !== 'apish';
               return (
                 <button
                   key={m.id}

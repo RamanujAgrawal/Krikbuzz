@@ -14,7 +14,7 @@ const MatchSnapshotCard: React.FC<{
 }> = ({ m, onSelect }) => {
   const inn1 = m.inningsList?.find((i) => i.innings === 1);
   const inn2 = m.inningsList?.find((i) => i.innings === 2);
-  const isDemo = m.source !== 'sportmonks';
+  const isDemo = m.source !== 'apish';
 
   return (
     <div className="rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-4 sm:p-5 flex flex-col justify-between">
@@ -91,7 +91,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onNavigate,
 }) => {
   const demoMatch = matches.find((m) => m.id === 'demo' || m.source === 'simulator') || null;
-  const realMatches = matches.filter((m) => m.source === 'sportmonks');
+  const realMatches = matches.filter((m) => m.source === 'apish');
   const realLive = realMatches.filter((m) => m.status === 'live');
   const realUpcoming = realMatches.filter((m) => m.status === 'upcoming');
   const realCompleted = realMatches.filter((m) => m.status === 'completed');
@@ -135,11 +135,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-[#F5F7FA]">Real Live Matches</h2>
-          <span className="text-xs text-[#54D4E8] font-semibold">Sportmonks Feed</span>
+          <span className="text-xs text-[#54D4E8] font-semibold">API.SH (Cricbuzz)</span>
         </div>
         {realLive.length === 0 ? (
           <div className="rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-5 text-xs text-[#A3ACBD]">
-            No real live matches active right now (or `SPORTMONKS_API_TOKEN` is not configured). Jump into the always-live Demo Match below!
+            No real live matches active right now (or `CRICKET_API_KEY` is not configured). Jump into the always-live Demo Match below!
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

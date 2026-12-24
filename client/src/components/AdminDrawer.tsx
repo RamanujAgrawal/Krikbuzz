@@ -4,7 +4,7 @@ import { Pause, Play, RefreshCw, Shield, X } from 'lucide-react';
 interface AdminDrawerProps {
   open: boolean;
   matchId: string;
-  matchSource: 'simulator' | 'sportmonks';
+  matchSource: 'simulator' | 'apish';
   token: string | null;
   onClose: () => void;
 }
@@ -17,6 +17,7 @@ interface ProviderStatus {
   lastError: string | null;
   matchesSynced: number;
   ballsIngested: number;
+  requestsUsed: number;
   intervalMs: number;
 }
 
@@ -133,7 +134,7 @@ export const AdminDrawer: React.FC<AdminDrawerProps> = ({
         setStatusMsg(
           data.configured
             ? `Synced ${data.matchesSynced} matches (${data.ballsIngested} total balls)`
-            : 'SPORTMONKS_API_TOKEN is not configured'
+            : 'CRICKET_API_KEY is not configured'
         );
       }
     } finally {
@@ -166,11 +167,11 @@ export const AdminDrawer: React.FC<AdminDrawerProps> = ({
           </button>
         </div>
 
-        {/* Provider Sync Status */}
+        {/* API.SH Provider Sync Status */}
         <div className="mt-4 rounded-2xl border border-[#2B354B] bg-[#101522] p-4 space-y-2.5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-[#F5F7FA]">Sportmonks Provider</p>
+              <p className="text-xs font-bold text-[#F5F7FA]">API.SH (Cricbuzz)</p>
               <p className="text-[11px] text-[#A3ACBD]">
                 Status:{' '}
                 <strong
@@ -200,6 +201,7 @@ export const AdminDrawer: React.FC<AdminDrawerProps> = ({
             <div className="text-[11px] text-[#A3ACBD] space-y-0.5 tabular-nums">
               <p>Matches synced: {providerStatus.matchesSynced}</p>
               <p>Balls ingested: {providerStatus.ballsIngested}</p>
+              <p>API requests used: {providerStatus.requestsUsed}</p>
               {providerStatus.lastSyncedAt && (
                 <p>Last sync: {new Date(providerStatus.lastSyncedAt).toLocaleTimeString()}</p>
               )}

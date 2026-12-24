@@ -21,7 +21,7 @@ export interface Match {
   battingTeam: string;
   bowlingTeam: string;
   venue: string;
-  source?: 'simulator' | 'sportmonks';
+  source?: 'simulator' | 'apish';
   externalId?: string | null;
   lastSyncedAt?: string | null;
   providerStatus?: string | null;
