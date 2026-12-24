@@ -1,4 +1,5 @@
 import { getDb } from './db.js';
+import { getScorecardCache } from './services/scorecardCache.js';
 import type {
   BallEvent,
   BatterStat,
@@ -228,7 +229,7 @@ export async function computeMatchState(matchId: string): Promise<MatchState | n
     if (b.runsOffBat === 6) bat.sixes += 1;
     bat.strikeRate = bat.balls > 0 ? Number(((bat.runs * 100) / bat.balls).toFixed(1)) : 0;
 
-    if (!batterMap.has(b.nonStriker)) {
+    if (b.nonStriker && b.nonStriker !== 'Partner' && !batterMap.has(b.nonStriker)) {
       batterMap.set(b.nonStriker, {
         name: b.nonStriker,
         runs: 0,
@@ -280,12 +281,22 @@ export async function computeMatchState(matchId: string): Promise<MatchState | n
   const nextOverToPredict =
     maxStartedOver === 0 ? 1 : ballsInMaxOver >= 6 ? maxStartedOver + 1 : maxStartedOver + 1;
 
+  const cachedScorecard = getScorecardCache(matchId, match.currentInnings);
+  const finalBatters =
+    cachedScorecard && cachedScorecard.batters.length > 0
+      ? cachedScorecard.batters
+      : Array.from(batterMap.values());
+  const finalBowlers =
+    cachedScorecard && cachedScorecard.bowlers.length > 0
+      ? cachedScorecard.bowlers
+      : Array.from(bowlerMap.values());
+
   return {
     match,
     scoreboard: currentScoreboard,
     inningsList,
-    batters: Array.from(batterMap.values()),
-    bowlers: Array.from(bowlerMap.values()),
+    batters: finalBatters,
+    bowlers: finalBowlers,
     nextOverToPredict,
     lastSeq,
   };

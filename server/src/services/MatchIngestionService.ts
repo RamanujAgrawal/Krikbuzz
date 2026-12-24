@@ -6,6 +6,7 @@ import type {
 } from '../providers/CricketProvider.js';
 import { ApiShCricbuzzProvider } from '../providers/ApiShCricbuzzProvider.js';
 import { ballEventService } from './BallEventService.js';
+import { setScorecardCache } from './scorecardCache.js';
 
 export interface ProviderSyncStatus {
   provider: 'apish';
@@ -147,6 +148,12 @@ export class MatchIngestionService {
             const detail = await this.provider.fetchMatchDetails(m.externalId);
             if (detail) {
               await this.upsertMatch(detail.match);
+              if (detail.scorecard) {
+                setScorecardCache(internalId, detail.scorecard.innings, {
+                  batters: detail.scorecard.batters,
+                  bowlers: detail.scorecard.bowlers,
+                });
+              }
               if (detail.providerCommentary.length > 0) {
                 this.providerCommentaryMap.set(internalId, detail.providerCommentary);
               }

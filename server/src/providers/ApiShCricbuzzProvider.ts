@@ -247,7 +247,7 @@ export function normalizeApiShDelivery(item: ApiShCommentaryRaw): NormalizedDeli
     ballInOver: parsedOver.ballInOver,
     isLegal: parsed.isLegal,
     batsman,
-    nonStriker: 'Partner',
+    nonStriker: '',
     bowler,
     runsOffBat,
     extras,
@@ -321,9 +321,31 @@ export class ApiShCricbuzzProvider implements CricketProvider {
 
   async fetchMatchDetails(externalId: string): Promise<NormalizedMatchDetail | null> {
     const [scorecardRes, commRes] = await Promise.all([
-      this.requestJson<{ header?: ApiShMatchRaw; status?: string }>(
-        `/scorecard?match_id=${encodeURIComponent(externalId)}`
-      ).catch(() => null),
+      this.requestJson<{
+        header?: ApiShMatchRaw;
+        status?: string;
+        innings?: Array<{
+          innings_id?: number;
+          batting?: Array<{
+            name?: string;
+            runs?: number;
+            balls?: number;
+            fours?: number;
+            sixes?: number;
+            strike_rate?: number;
+            dismissal?: string | null;
+            did_not_bat?: boolean;
+          }>;
+          bowling?: Array<{
+            name?: string;
+            overs?: number | string;
+            balls?: number;
+            runs?: number;
+            wickets?: number;
+            economy?: number;
+          }>;
+        }>;
+      }>(`/scorecard?match_id=${encodeURIComponent(externalId)}`).catch(() => null),
       this.requestJson<{ header?: ApiShMatchRaw; items?: ApiShCommentaryRaw[] }>(
         `/commentary?match_id=${encodeURIComponent(externalId)}`
       ).catch(() => null),
@@ -335,6 +357,39 @@ export class ApiShCricbuzzProvider implements CricketProvider {
 
     const header = scorecardRes?.header || commRes?.header || {};
     const match = normalizeApiShMatch({ ...header, match_id: externalId });
+
+    // Extract active batters & bowlers from scorecard for the current innings
+    const innList = scorecardRes?.innings || [];
+    const currentInnData =
+      innList.find((i) => i.innings_id === match.currentInnings) || innList[innList.length - 1];
+
+    const scBatters = (currentInnData?.batting || [])
+      .filter((b) => b.name && !b.did_not_bat)
+      .map((b) => {
+        const dismissal = b.dismissal || '';
+        const isOut = Boolean(dismissal && dismissal.toLowerCase() !== 'batting' && dismissal.toLowerCase() !== 'not out');
+        return {
+          name: b.name!,
+          runs: Number(b.runs || 0),
+          balls: Number(b.balls || 0),
+          fours: Number(b.fours || 0),
+          sixes: Number(b.sixes || 0),
+          strikeRate: Number(b.strike_rate || 0),
+          isOut,
+          dismissal: isOut ? dismissal : undefined,
+        };
+      });
+
+    const scBowlers = (currentInnData?.bowling || [])
+      .filter((bw) => bw.name)
+      .map((bw) => ({
+        name: bw.name!,
+        overs: String(bw.overs ?? '0.0'),
+        legalBalls: Number(bw.balls || 0),
+        runsConceded: Number(bw.runs || 0),
+        wickets: Number(bw.wickets || 0),
+        economy: Number(bw.economy || 0),
+      }));
 
     const rawComm: ApiShCommentaryRaw[] = commRes?.items || [];
     const deliveries: NormalizedDelivery[] = [];
@@ -370,6 +425,18 @@ export class ApiShCricbuzzProvider implements CricketProvider {
       return a.externalEventId.localeCompare(b.externalEventId);
     });
 
-    return { match, deliveries, providerCommentary };
+    return {
+      match,
+      deliveries,
+      providerCommentary,
+      scorecard:
+        scBatters.length > 0 || scBowlers.length > 0
+          ? {
+              innings: currentInnData?.innings_id || match.currentInnings,
+              batters: scBatters,
+              bowlers: scBowlers,
+            }
+          : undefined,
+    };
   }
 }
