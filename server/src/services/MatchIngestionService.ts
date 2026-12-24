@@ -167,6 +167,9 @@ export class MatchIngestionService {
             const detail = await this.provider.fetchMatchDetails(m.externalId);
             if (detail) {
               await this.upsertMatch(detail.match);
+              if (detail.match.inningsScores && detail.match.inningsScores.length > 0) {
+                setInningsSummaryCache(internalId, detail.match.inningsScores);
+              }
               if (detail.scorecard) {
                 setScorecardCache(internalId, detail.scorecard.innings, {
                   batters: detail.scorecard.batters,

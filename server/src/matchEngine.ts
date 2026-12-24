@@ -198,9 +198,10 @@ export async function computeMatchState(matchId: string): Promise<MatchState | n
     });
   }
 
-  // If no balls are recorded yet for a provider match, use cached innings summary from /matches
+  // For API.SH matches, prefer the authoritative innings scores from /matches & /scorecard
+  // because /commentary only returns the latest 20 deliveries.
   const cachedSummary = getInningsSummaryCache(matchId);
-  if (cycleBalls.length === 0 && cachedSummary && cachedSummary.length > 0) {
+  if (match.source === 'apish' && cachedSummary && cachedSummary.length > 0) {
     inningsList = cachedSummary;
   }
 

@@ -363,6 +363,13 @@ export class ApiShCricbuzzProvider implements CricketProvider {
         status?: string;
         innings?: Array<{
           innings_id?: number;
+          batting_team?: { name?: string };
+          bowling_team?: { name?: string };
+          score?: number;
+          wickets?: number;
+          overs?: number | string;
+          run_rate?: number;
+          balls?: number;
           batting?: Array<{
             name?: string;
             runs?: number;
@@ -395,8 +402,26 @@ export class ApiShCricbuzzProvider implements CricketProvider {
     const header = scorecardRes?.header || commRes?.header || {};
     const match = normalizeApiShMatch({ ...header, match_id: externalId });
 
-    // Extract active batters & bowlers from scorecard for the current innings
+    // Extract authoritative innings scores from scorecard.innings
     const innList = scorecardRes?.innings || [];
+    if (innList.length > 0) {
+      match.inningsScores = innList.map((inn, idx) => {
+        const innNum = Number(inn.innings_id || idx + 1);
+        const runs = Number(inn.score || 0);
+        const legalBalls = Number(inn.balls || 0);
+        return {
+          innings: innNum,
+          battingTeam: inn.batting_team?.name || (innNum === 1 ? match.teamA : match.teamB),
+          bowlingTeam: inn.bowling_team?.name || (innNum === 1 ? match.teamB : match.teamA),
+          runs,
+          wickets: Number(inn.wickets || 0),
+          legalBalls,
+          overs: String(inn.overs ?? '0.0'),
+          runRate: Number(inn.run_rate || 0),
+        };
+      });
+      match.currentInnings = match.inningsScores[match.inningsScores.length - 1].innings;
+    }
     const currentInnData =
       innList.find((i) => i.innings_id === match.currentInnings) || innList[innList.length - 1];
 
