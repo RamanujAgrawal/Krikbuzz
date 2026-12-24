@@ -28,7 +28,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const links: Array<{ id: NavPage; label: string; path: string; icon: React.ReactNode }> = [
     { id: 'home', label: 'Home', path: '/', icon: <Home className="h-3.5 w-3.5" /> },
     { id: 'matches', label: 'Matches', path: '/matches', icon: <Tv className="h-3.5 w-3.5" /> },
-    { id: 'leaderboard', label: 'Leaderboard', path: '/leaderboard', icon: <Trophy className="h-3.5 w-3.5" /> },
+    { id: 'leaderboard', label: 'Bet & Win', path: '/leaderboard', icon: <Trophy className="h-3.5 w-3.5" /> },
     { id: 'profile', label: 'Profile', path: '/profile', icon: <UserIcon className="h-3.5 w-3.5" /> },
   ];
 

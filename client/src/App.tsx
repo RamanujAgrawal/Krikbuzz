@@ -5,7 +5,6 @@ import { ScoreboardHero } from './components/ScoreboardHero';
 import { PlayerStatsPanel } from './components/PlayerStatsPanel';
 import { FeedTab } from './components/FeedTab';
 import { ScorecardTab } from './components/ScorecardTab';
-import { PredictTab } from './components/PredictTab';
 import { ChatTab } from './components/ChatTab';
 import { AskTab } from './components/AskTab';
 import { HomeView } from './components/HomeView';
@@ -25,8 +24,8 @@ import type {
   User,
 } from './types';
 
-type MatchTab = 'overview' | 'commentary' | 'scorecard' | 'predictions' | 'chat' | 'ask';
-type DesktopCentreTab = 'commentary' | 'predictions' | 'scorecard';
+type MatchTab = 'overview' | 'commentary' | 'scorecard' | 'chat' | 'ask';
+type DesktopCentreTab = 'commentary' | 'scorecard';
 
 type RouteView =
   | { kind: 'home' }
@@ -58,8 +57,15 @@ export function App() {
   const [mobileTab, setMobileTab] = useState<MatchTab>('overview');
   const [desktopTab, setDesktopTab] = useState<DesktopCentreTab>('commentary');
   const [adminDrawerOpen, setAdminDrawerOpen] = useState(false);
+  const [selectedBetMatchId, setSelectedBetMatchId] = useState<string>('demo');
 
-  const matchId = route.kind === 'match' ? route.matchId : 'demo';
+  const matchId = route.kind === 'match' ? route.matchId : selectedBetMatchId;
+
+  useEffect(() => {
+    if (route.kind === 'match') {
+      setSelectedBetMatchId(route.matchId);
+    }
+  }, [route]);
 
   const [matchState, setMatchState] = useState<MatchState | null>(() => {
     try {
@@ -363,28 +369,25 @@ export function App() {
     { id: 'overview', label: 'Overview' },
     { id: 'commentary', label: 'Commentary' },
     { id: 'scorecard', label: 'Scorecard' },
-    { id: 'predictions', label: 'Predictions' },
     { id: 'chat', label: 'Chat' },
     { id: 'ask', label: 'Ask AI' },
   ];
 
-  const tabletLeftTabs: Array<{ id: 'overview' | 'commentary' | 'predictions' | 'scorecard'; label: string }> = [
+  const tabletLeftTabs: Array<{ id: 'overview' | 'commentary' | 'scorecard'; label: string }> = [
     { id: 'overview', label: 'Overview' },
     { id: 'commentary', label: 'Commentary' },
-    { id: 'predictions', label: 'Predictions' },
     { id: 'scorecard', label: 'Scorecard' },
   ];
 
   const desktopCentreTabs: Array<{ id: DesktopCentreTab; label: string }> = [
     { id: 'commentary', label: 'Commentary' },
-    { id: 'predictions', label: 'Predictions' },
     { id: 'scorecard', label: 'Scorecard' },
   ];
 
   const bottomNavItems: Array<{ id: NavPage; label: string; path: string; icon: React.ReactNode }> = [
     { id: 'home', label: 'Home', path: '/', icon: <Home className="h-4 w-4" /> },
     { id: 'matches', label: 'Matches', path: '/matches', icon: <Tv className="h-4 w-4" /> },
-    { id: 'leaderboard', label: 'Leaderboard', path: '/leaderboard', icon: <Trophy className="h-4 w-4" /> },
+    { id: 'leaderboard', label: 'Bet & Win', path: '/leaderboard', icon: <Trophy className="h-4 w-4" /> },
     { id: 'profile', label: 'Profile', path: '/profile', icon: <UserIcon className="h-4 w-4" /> },
   ];
 
@@ -431,7 +434,19 @@ export function App() {
       )}
 
       {route.kind === 'leaderboard' && (
-        <LeaderboardView leaderboard={leaderboard} user={user} />
+        <LeaderboardView
+          matchId={matchId}
+          matches={allMatches}
+          matchState={matchState}
+          myPredictions={myPredictions}
+          leaderboard={leaderboard}
+          messages={messages}
+          user={user}
+          token={token}
+          onSelectMatchId={(id) => setSelectedBetMatchId(id)}
+          onOpenAuth={() => navigate('/login')}
+          onPredictionSubmitted={() => void fetchMyPredictions(token)}
+        />
       )}
 
       {route.kind === 'profile' && (
@@ -478,17 +493,6 @@ export function App() {
               {desktopTab === 'commentary' && (
                 <FeedTab balls={balls} matchState={matchState} loading={loading} />
               )}
-              {desktopTab === 'predictions' && (
-                <PredictTab
-                  matchState={matchState}
-                  myPredictions={myPredictions}
-                  leaderboard={leaderboard}
-                  user={user}
-                  token={token}
-                  onOpenAuth={() => navigate('/login')}
-                  onPredictionSubmitted={() => void fetchMyPredictions(token)}
-                />
-              )}
               {desktopTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
             </section>
 
@@ -534,17 +538,6 @@ export function App() {
               {activeTabletTab === 'commentary' && (
                 <FeedTab balls={balls} matchState={matchState} loading={loading} />
               )}
-              {activeTabletTab === 'predictions' && (
-                <PredictTab
-                  matchState={matchState}
-                  myPredictions={myPredictions}
-                  leaderboard={leaderboard}
-                  user={user}
-                  token={token}
-                  onOpenAuth={() => navigate('/login')}
-                  onPredictionSubmitted={() => void fetchMyPredictions(token)}
-                />
-              )}
               {activeTabletTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
             </section>
 
@@ -589,17 +582,6 @@ export function App() {
               <FeedTab balls={balls} matchState={matchState} loading={loading} />
             )}
             {mobileTab === 'scorecard' && <ScorecardTab matchState={matchState} />}
-            {mobileTab === 'predictions' && (
-              <PredictTab
-                matchState={matchState}
-                myPredictions={myPredictions}
-                leaderboard={leaderboard}
-                user={user}
-                token={token}
-                onOpenAuth={() => navigate('/login')}
-                onPredictionSubmitted={() => void fetchMyPredictions(token)}
-              />
-            )}
             {mobileTab === 'chat' && (
               <ChatTab
                 matchId={matchId}
