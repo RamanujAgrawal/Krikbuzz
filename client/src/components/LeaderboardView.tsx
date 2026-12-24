@@ -189,6 +189,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             leaderboard={leaderboard}
             user={user}
             token={token}
+            showLeaderboard={false}
             onOpenAuth={onOpenAuth}
             onPredictionSubmitted={onPredictionSubmitted}
           />
@@ -200,6 +201,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             messages={messages}
             user={user}
             token={token}
+            showLeaderboard={false}
             onOpenAuth={onOpenAuth}
           />
         )}
@@ -214,6 +216,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             leaderboard={leaderboard}
             user={user}
             token={token}
+            showLeaderboard={false}
             onOpenAuth={onOpenAuth}
             onPredictionSubmitted={onPredictionSubmitted}
           />
@@ -225,6 +228,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             messages={messages}
             user={user}
             token={token}
+            showLeaderboard={false}
             onOpenAuth={onOpenAuth}
           />
         </aside>

@@ -14,6 +14,7 @@ interface PredictTabProps {
   leaderboard: LeaderboardEntry[];
   user: User | null;
   token: string | null;
+  showLeaderboard?: boolean;
   onOpenAuth: () => void;
   onPredictionSubmitted: () => void;
 }
@@ -30,6 +31,7 @@ export const PredictTab: React.FC<PredictTabProps> = ({
   leaderboard,
   user,
   token,
+  showLeaderboard = true,
   onOpenAuth,
   onPredictionSubmitted,
 }) => {
@@ -204,32 +206,34 @@ export const PredictTab: React.FC<PredictTabProps> = ({
       )}
 
       {/* Match Leaderboard Preview */}
-      <section className="rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <Trophy className="h-4 w-4 text-[#B5F34D]" />
-          <h3 className="text-sm font-bold text-[#F5F7FA]">Match Leaderboard</h3>
-        </div>
-        {leaderboard.length === 0 ? (
-          <p className="py-4 text-center text-xs text-[#A3ACBD]">
-            No predictions scored yet.
-          </p>
-        ) : (
-          <div className="space-y-1.5">
-            {leaderboard.slice(0, 5).map((entry, idx) => (
-              <div
-                key={entry.userId}
-                className="flex items-center justify-between rounded-xl bg-[#20283A] px-3 py-2 text-xs tabular-nums"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="font-bold text-[#54D4E8]">#{idx + 1}</span>
-                  <span className="font-semibold text-[#F5F7FA]">{entry.name}</span>
-                </div>
-                <span className="font-bold text-[#B5F34D]">{entry.points} pts</span>
-              </div>
-            ))}
+      {showLeaderboard && (
+        <section className="rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-[#B5F34D]" />
+            <h3 className="text-sm font-bold text-[#F5F7FA]">Match Leaderboard</h3>
           </div>
-        )}
-      </section>
+          {leaderboard.length === 0 ? (
+            <p className="py-4 text-center text-xs text-[#A3ACBD]">
+              No predictions scored yet.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {leaderboard.slice(0, 5).map((entry, idx) => (
+                <div
+                  key={entry.userId}
+                  className="flex items-center justify-between rounded-xl bg-[#20283A] px-3 py-2 text-xs tabular-nums"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-bold text-[#54D4E8]">#{idx + 1}</span>
+                    <span className="font-semibold text-[#F5F7FA]">{entry.name}</span>
+                  </div>
+                  <span className="font-bold text-[#B5F34D]">{entry.points} pts</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };
