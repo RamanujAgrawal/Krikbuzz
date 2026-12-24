@@ -43,6 +43,12 @@ export async function initDb(): Promise<void> {
       batting_team TEXT NOT NULL,
       bowling_team TEXT NOT NULL,
       venue TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'simulator',
+      external_id TEXT,
+      last_synced_at TEXT,
+      last_provider_event_id TEXT,
+      last_seq INTEGER NOT NULL DEFAULT 0,
+      provider_status TEXT,
       created_at TEXT NOT NULL
     );
 
@@ -51,6 +57,7 @@ export async function initDb(): Promise<void> {
       match_id TEXT NOT NULL,
       cycle INTEGER NOT NULL DEFAULT 1,
       seq INTEGER NOT NULL,
+      external_event_id TEXT,
       innings INTEGER NOT NULL,
       over_num INTEGER NOT NULL,
       ball_in_over INTEGER NOT NULL,
@@ -109,7 +116,38 @@ export async function initDb(): Promise<void> {
     );
   `);
 
+  await runMigrations(db);
   await seedDefaults(db);
+}
+
+async function ensureColumn(
+  db: Client,
+  table: string,
+  column: string,
+  definition: string
+): Promise<void> {
+  const info = await db.execute(`PRAGMA table_info(${table})`);
+  const exists = info.rows.some((r) => String(r.name) === column);
+  if (!exists) {
+    await db.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+async function runMigrations(db: Client): Promise<void> {
+  await ensureColumn(db, 'matches', 'source', "TEXT NOT NULL DEFAULT 'simulator'");
+  await ensureColumn(db, 'matches', 'external_id', 'TEXT');
+  await ensureColumn(db, 'matches', 'last_synced_at', 'TEXT');
+  await ensureColumn(db, 'matches', 'last_provider_event_id', 'TEXT');
+  await ensureColumn(db, 'matches', 'last_seq', 'INTEGER NOT NULL DEFAULT 0');
+  await ensureColumn(db, 'matches', 'provider_status', 'TEXT');
+  await ensureColumn(db, 'balls', 'external_event_id', 'TEXT');
+
+  await db.executeMultiple(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_matches_source_external
+      ON matches(source, external_id) WHERE external_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_balls_match_external_event
+      ON balls(match_id, external_event_id) WHERE external_event_id IS NOT NULL;
+  `);
 }
 
 async function seedDefaults(db: Client): Promise<void> {

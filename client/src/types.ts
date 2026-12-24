@@ -21,6 +21,10 @@ export interface Match {
   battingTeam: string;
   bowlingTeam: string;
   venue: string;
+  source?: 'simulator' | 'sportmonks';
+  externalId?: string | null;
+  lastSyncedAt?: string | null;
+  providerStatus?: string | null;
 }
 
 export interface MatchSummary extends Match {

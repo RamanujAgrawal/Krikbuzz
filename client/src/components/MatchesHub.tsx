@@ -64,21 +64,41 @@ export const MatchesHub: React.FC<MatchesHubProps> = ({
               const inn1 = m.inningsList?.find((i) => i.innings === 1);
               const inn2 = m.inningsList?.find((i) => i.innings === 2);
               const activeSb = m.scoreboard;
+              const isDemo = m.source !== 'sportmonks';
               return (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => onSelectMatch(m.id)}
-                  className="group w-full rounded-2xl border border-[#1E293B] bg-[#131B2E] p-4 text-left transition hover:border-[#10B981]/60"
+                  className="group w-full rounded-[20px] border border-[#2B354B]/70 bg-[#171D2D] p-4 text-left transition hover:border-[#54D4E8]/60"
                 >
                   {/* Header row */}
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EF4444]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#EF4444]">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#EF4444]" />
-                      {m.status === 'live' ? 'LIVE' : m.status.toUpperCase()}
-                    </span>
-                    <span className="rounded-lg bg-[#1E293B] px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-300">
-                      {m.format} / {m.id.toUpperCase()}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          m.status === 'live'
+                            ? 'bg-[#FF5B65] text-white'
+                            : m.status === 'upcoming'
+                              ? 'bg-[#54D4E8]/20 text-[#54D4E8]'
+                              : 'bg-[#20283A] text-[#A3ACBD]'
+                        }`}
+                      >
+                        {m.status === 'live' && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />}
+                        {m.status.toUpperCase()}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          isDemo
+                            ? 'bg-[#B5F34D]/15 text-[#B5F34D]'
+                            : 'bg-[#54D4E8]/15 text-[#54D4E8]'
+                        }`}
+                      >
+                        {isDemo ? 'DEMO MATCH' : 'REAL MATCH'}
+                      </span>
+                    </div>
+                    <span className="rounded-lg bg-[#20283A] px-2 py-0.5 text-[11px] font-semibold uppercase text-[#A3ACBD]">
+                      {m.format}
                     </span>
                   </div>
 

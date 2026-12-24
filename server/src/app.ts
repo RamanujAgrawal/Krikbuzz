@@ -23,6 +23,7 @@ import {
   simulateNextBall,
   type ManualOutcome,
 } from './simulator.js';
+import { matchIngestionService } from './services/MatchIngestionService.js';
 import { wsHub } from './wsHub.js';
 import type { ChatMessage, PredictionBucket, Role, User } from './types.js';
 
@@ -387,6 +388,16 @@ export function createApp() {
     }
   });
 
+  // Provider synchronization status & manual sync (Admin only)
+  app.get('/api/admin/provider-status', requireAuth, requireAdmin, (_req, res) => {
+    res.json(matchIngestionService.getStatus());
+  });
+
+  app.post('/api/admin/provider-sync', requireAuth, requireAdmin, async (_req, res) => {
+    const status = await matchIngestionService.syncOnce();
+    res.json(status);
+  });
+
   // Simulator status (Admin only)
   app.get('/api/matches/:id/simulator', requireAuth, requireAdmin, (_req, res) => {
     res.json({
@@ -395,13 +406,17 @@ export function createApp() {
     });
   });
 
-  // Simulate next ball or pause/resume (Admin only)
+  // Simulate next ball or pause/resume (Admin only, simulator matches only)
   app.post('/api/matches/:id/simulate', requireAuth, requireAdmin, async (req, res) => {
     try {
       const matchId = String(req.params.id);
       const match = await getMatch(matchId);
       if (!match) {
         res.status(404).json({ error: 'Match not found' });
+        return;
+      }
+      if (match.source !== 'simulator') {
+        res.status(400).json({ error: 'Manual simulation is only allowed for simulator matches' });
         return;
       }
 

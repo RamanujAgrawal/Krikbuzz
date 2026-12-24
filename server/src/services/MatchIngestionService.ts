@@ -1,0 +1,207 @@
+import { getDb } from '../db.js';
+import type { CricketProvider, NormalizedMatch } from '../providers/CricketProvider.js';
+import { SportmonksProvider } from '../providers/SportmonksProvider.js';
+import { ballEventService } from './BallEventService.js';
+
+export interface ProviderSyncStatus {
+  provider: 'sportmonks';
+  configured: boolean;
+  status: 'unconfigured' | 'idle' | 'syncing' | 'ok' | 'error';
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  matchesSynced: number;
+  ballsIngested: number;
+  intervalMs: number;
+}
+
+export class MatchIngestionService {
+  private provider: CricketProvider;
+  private pollTimer: NodeJS.Timeout | null = null;
+  private syncing = false;
+  private status: ProviderSyncStatus = {
+    provider: 'sportmonks',
+    configured: false,
+    status: 'unconfigured',
+    lastSyncedAt: null,
+    lastError: null,
+    matchesSynced: 0,
+    ballsIngested: 0,
+    intervalMs: 15000,
+  };
+
+  constructor(provider: CricketProvider = new SportmonksProvider()) {
+    this.provider = provider;
+    this.status.configured = this.provider.isConfigured();
+    this.status.status = this.status.configured ? 'idle' : 'unconfigured';
+  }
+
+  setProviderForTest(provider: CricketProvider): void {
+    this.provider = provider;
+    this.status.configured = provider.isConfigured();
+    this.status.status = this.status.configured ? 'idle' : 'unconfigured';
+  }
+
+  getStatus(): ProviderSyncStatus {
+    this.status.configured = this.provider.isConfigured();
+    if (!this.status.configured) {
+      this.status.status = 'unconfigured';
+    }
+    return { ...this.status };
+  }
+
+  private async upsertMatch(m: NormalizedMatch): Promise<string> {
+    const db = getDb();
+    const internalId = `sm-${m.externalId}`;
+    const now = new Date().toISOString();
+
+    const existing = await db.execute({
+      sql: 'SELECT id FROM matches WHERE id = ?',
+      args: [internalId],
+    });
+
+    if (existing.rows.length === 0) {
+      await db.execute({
+        sql: `INSERT INTO matches (
+          id, title, team_a, team_b, team_a_short, team_b_short,
+          format, overs_limit, status, current_innings, cycle,
+          batting_team, bowling_team, venue, source, external_id,
+          last_synced_at, provider_status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 'sportmonks', ?, ?, ?, ?)`,
+        args: [
+          internalId,
+          m.title,
+          m.teamA,
+          m.teamB,
+          m.teamAShort,
+          m.teamBShort,
+          m.format,
+          m.oversLimit,
+          m.status,
+          m.currentInnings,
+          m.battingTeam,
+          m.bowlingTeam,
+          m.venue,
+          m.externalId,
+          now,
+          m.providerStatus,
+          now,
+        ],
+      });
+    } else {
+      await db.execute({
+        sql: `UPDATE matches
+              SET title = ?, status = ?, current_innings = ?,
+                  batting_team = ?, bowling_team = ?, venue = ?,
+                  last_synced_at = ?, provider_status = ?
+              WHERE id = ?`,
+        args: [
+          m.title,
+          m.status,
+          m.currentInnings,
+          m.battingTeam,
+          m.bowlingTeam,
+          m.venue,
+          now,
+          m.providerStatus,
+          internalId,
+        ],
+      });
+    }
+
+    return internalId;
+  }
+
+  async syncOnce(): Promise<ProviderSyncStatus> {
+    if (!this.provider.isConfigured()) {
+      this.status.configured = false;
+      this.status.status = 'unconfigured';
+      return this.getStatus();
+    }
+
+    if (this.syncing) return this.getStatus();
+    this.syncing = true;
+    this.status.status = 'syncing';
+    this.status.configured = true;
+
+    try {
+      const matches = await this.provider.fetchMatches();
+      let newBallsCount = 0;
+
+      for (const m of matches) {
+        const internalId = await this.upsertMatch(m);
+
+        // Fetch ball-by-ball details for live matches (and completed matches with 0 local balls)
+        const shouldFetchBalls = m.status === 'live';
+        if (shouldFetchBalls) {
+          try {
+            const detail = await this.provider.fetchMatchDetails(m.externalId);
+            if (detail) {
+              await this.upsertMatch(detail.match);
+              for (const d of detail.deliveries) {
+                const res = await ballEventService.ingestBall(internalId, {
+                  innings: d.innings,
+                  over: d.over,
+                  ballInOver: d.ballInOver,
+                  isLegal: d.isLegal,
+                  batsman: d.batsman,
+                  nonStriker: d.nonStriker,
+                  bowler: d.bowler,
+                  runsOffBat: d.runsOffBat,
+                  extras: d.extras,
+                  extraType: d.extraType,
+                  isWicket: d.isWicket,
+                  wicketType: d.wicketType,
+                  dismissedPlayer: d.dismissedPlayer,
+                  externalEventId: d.externalEventId,
+                });
+                if (!res.deduplicated) {
+                  newBallsCount++;
+                }
+              }
+            }
+          } catch (detailErr) {
+            console.warn(`Detail sync error for ${m.externalId}:`, (detailErr as Error).message);
+          }
+        }
+      }
+
+      this.status.status = 'ok';
+      this.status.lastSyncedAt = new Date().toISOString();
+      this.status.lastError = null;
+      this.status.matchesSynced = matches.length;
+      this.status.ballsIngested += newBallsCount;
+    } catch (err) {
+      this.status.status = 'error';
+      this.status.lastError = (err as Error).message || 'Provider sync failed';
+    } finally {
+      this.syncing = false;
+    }
+
+    return this.getStatus();
+  }
+
+  startPolling(intervalMs = 15000): void {
+    if (this.pollTimer) return;
+    const safeMs = Math.max(5000, intervalMs);
+    this.status.intervalMs = safeMs;
+
+    if (this.provider.isConfigured()) {
+      void this.syncOnce();
+    }
+
+    this.pollTimer = setInterval(() => {
+      if (this.provider.isConfigured()) {
+        void this.syncOnce();
+      }
+    }, safeMs);
+  }
+
+  stopPolling(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+}
+
+export const matchIngestionService = new MatchIngestionService();

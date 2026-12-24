@@ -1,0 +1,47 @@
+import type { ExtraType } from '../types.js';
+
+export interface NormalizedMatch {
+  externalId: string;
+  title: string;
+  teamA: string;
+  teamB: string;
+  teamAShort: string;
+  teamBShort: string;
+  format: string;
+  oversLimit: number;
+  status: 'live' | 'completed' | 'upcoming';
+  providerStatus: string;
+  currentInnings: number;
+  battingTeam: string;
+  bowlingTeam: string;
+  venue: string;
+}
+
+export interface NormalizedDelivery {
+  externalEventId: string;
+  innings: number;
+  over: number;
+  ballInOver: number;
+  isLegal: boolean;
+  batsman: string;
+  nonStriker: string;
+  bowler: string;
+  runsOffBat: number;
+  extras: number;
+  extraType: ExtraType;
+  isWicket: boolean;
+  wicketType: string | null;
+  dismissedPlayer: string | null;
+}
+
+export interface NormalizedMatchDetail {
+  match: NormalizedMatch;
+  deliveries: NormalizedDelivery[];
+}
+
+export interface CricketProvider {
+  readonly name: 'sportmonks';
+  isConfigured(): boolean;
+  fetchMatches(): Promise<NormalizedMatch[]>;
+  fetchMatchDetails(externalId: string): Promise<NormalizedMatchDetail | null>;
+}

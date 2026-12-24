@@ -15,7 +15,12 @@ A real-time, mobile-first cricket match centre with AI commentary, over predicti
    cp .env.example .env
    ```
    Optional LLM keys supported: `GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY`.
+   Optional Sportmonks Cricket API v2 key for real matches: `SPORTMONKS_API_TOKEN` (never exposed to the frontend; polls every `SPORTMONKS_SYNC_INTERVAL_MS`, default `15000`ms).
    Optional Redis pub/sub for multi-instance WebSocket scaling (G1): `REDIS_URL=redis://localhost:6379`.
+
+### Dual Match Sources
+- **Demo Match (`id: "demo"`, `source: "simulator"`)**: Always-live simulated match generating a delivery every 2.5s indefinitely.
+- **Real Cricket Matches (`id: "sm-<externalId>"`, `source: "sportmonks"`)**: Synced via `SportmonksProvider` + `MatchIngestionService` into the shared `BallEventService`, supporting deduplicated delivery ingestion, increasing `seq`, WebSocket replay, predictions, chat, and grounded AI Q&A. Manual simulation is disabled for real matches.
 
 3. **Run in development**
    ```bash

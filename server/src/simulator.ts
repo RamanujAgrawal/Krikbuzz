@@ -2,16 +2,10 @@ import { getDb } from './db.js';
 import {
   computeMatchState,
   getBallsForCycle,
-  getLeaderboard,
   getMatchCycle,
-  recordBall,
-  updateBallCommentary,
 } from './matchEngine.js';
-import {
-  fallbackBallCommentary,
-  generateBallCommentary,
-  generateInningsSummary,
-} from './aiService.js';
+import { generateInningsSummary } from './aiService.js';
+import { ballEventService } from './services/BallEventService.js';
 import { wsHub } from './wsHub.js';
 import type { BallEvent, ExtraType } from './types.js';
 
@@ -170,10 +164,7 @@ export async function simulateNextBall(matchId: string, forcedOutcome?: ManualOu
   const bowler = bowlingRoster[(over - 1) % bowlingRoster.length];
   const outcome = pickOutcome(forcedOutcome);
 
-  const preliminaryBall: BallEvent = {
-    type: 'ball',
-    matchId,
-    seq: 0,
+  const { ball } = await ballEventService.ingestBall(matchId, {
     innings: match.currentInnings,
     over,
     ballInOver: outcome.isLegal ? ballInOver : Math.max(1, ballInOver - 1),
@@ -183,57 +174,11 @@ export async function simulateNextBall(matchId: string, forcedOutcome?: ManualOu
     bowler,
     runsOffBat: outcome.runsOffBat,
     extras: outcome.extras,
-    totalRuns: outcome.runsOffBat + outcome.extras,
     extraType: outcome.extraType,
     isWicket: outcome.isWicket,
     wicketType: outcome.wicketType,
     dismissedPlayer: outcome.isWicket ? striker : null,
-    commentary: '',
-    createdAt: new Date().toISOString(),
-  };
-  preliminaryBall.commentary = fallbackBallCommentary(preliminaryBall);
-
-  const { ball, overCompleted } = await recordBall(matchId, {
-    innings: preliminaryBall.innings,
-    over: preliminaryBall.over,
-    ballInOver: preliminaryBall.ballInOver,
-    isLegal: preliminaryBall.isLegal,
-    batsman: preliminaryBall.batsman,
-    nonStriker: preliminaryBall.nonStriker,
-    bowler: preliminaryBall.bowler,
-    runsOffBat: preliminaryBall.runsOffBat,
-    extras: preliminaryBall.extras,
-    extraType: preliminaryBall.extraType,
-    isWicket: preliminaryBall.isWicket,
-    wicketType: preliminaryBall.wicketType,
-    dismissedPlayer: preliminaryBall.dismissedPlayer,
-    commentary: preliminaryBall.commentary,
   });
-
-  // Broadcast immediately (< 1s) without blocking on LLM
-  await wsHub.broadcast(matchId, ball as unknown as Record<string, unknown>);
-
-  // Non-blocking AI commentary enrichment (M6a)
-  void generateBallCommentary(ball).then(async (aiText) => {
-    if (aiText && aiText !== ball.commentary) {
-      await updateBallCommentary(matchId, ball.seq, aiText);
-      await wsHub.broadcast(matchId, {
-        type: 'commentary',
-        matchId,
-        seq: ball.seq,
-        commentary: aiText,
-      });
-    }
-  });
-
-  if (overCompleted !== null) {
-    const leaderboard = await getLeaderboard(matchId);
-    await wsHub.broadcast(matchId, {
-      type: 'leaderboard',
-      matchId,
-      leaderboard,
-    });
-  }
 
   // Check innings/match completion
   const updatedState = await computeMatchState(matchId);

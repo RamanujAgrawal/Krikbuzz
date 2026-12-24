@@ -7,6 +7,8 @@ export interface User {
   role: Role;
 }
 
+export type MatchSource = 'simulator' | 'sportmonks';
+
 export interface Match {
   id: string;
   title: string;
@@ -21,6 +23,12 @@ export interface Match {
   battingTeam: string;
   bowlingTeam: string;
   venue: string;
+  source: MatchSource;
+  externalId: string | null;
+  lastSyncedAt: string | null;
+  lastProviderEventId: string | null;
+  lastSeq: number;
+  providerStatus: string | null;
 }
 
 export type ExtraType = 'wide' | 'noball' | 'bye' | 'legbye' | null;

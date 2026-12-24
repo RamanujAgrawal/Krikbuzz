@@ -57,6 +57,12 @@ function rowToMatch(row: Record<string, unknown>): Match {
     battingTeam: String(row.batting_team),
     bowlingTeam: String(row.bowling_team),
     venue: String(row.venue),
+    source: (row.source as Match['source']) || 'simulator',
+    externalId: row.external_id ? String(row.external_id) : null,
+    lastSyncedAt: row.last_synced_at ? String(row.last_synced_at) : null,
+    lastProviderEventId: row.last_provider_event_id ? String(row.last_provider_event_id) : null,
+    lastSeq: Number(row.last_seq || 0),
+    providerStatus: row.provider_status ? String(row.provider_status) : null,
   };
 }
 
@@ -300,6 +306,7 @@ export interface NewBallInput {
   wicketType: string | null;
   dismissedPlayer: string | null;
   commentary?: string;
+  externalEventId?: string | null;
 }
 
 export async function recordBall(
@@ -319,14 +326,15 @@ export async function recordBall(
 
   const insertRes = await db.execute({
     sql: `INSERT INTO balls (
-      match_id, cycle, seq, innings, over_num, ball_in_over, is_legal,
+      match_id, cycle, seq, external_event_id, innings, over_num, ball_in_over, is_legal,
       batsman, non_striker, bowler, runs_off_bat, extras, extra_type,
       is_wicket, wicket_type, dismissed_player, commentary, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       matchId,
       cycle,
       nextSeq,
+      input.externalEventId || null,
       input.innings,
       input.over,
       input.ballInOver,
@@ -367,6 +375,14 @@ export async function recordBall(
     commentary: input.commentary || '',
     createdAt: now,
   };
+
+  await db.execute({
+    sql: `UPDATE matches
+          SET last_seq = ?,
+              last_provider_event_id = COALESCE(?, last_provider_event_id)
+          WHERE id = ?`,
+    args: [nextSeq, input.externalEventId || null, matchId],
+  });
 
   // Check if this over is now complete (6 legal balls in this over)
   let overCompleted: number | null = null;

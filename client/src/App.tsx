@@ -69,7 +69,7 @@ export function App() {
       return null;
     }
   });
-  const [demoMatchSummary, setDemoMatchSummary] = useState<MatchSummary | null>(null);
+  const [allMatches, setAllMatches] = useState<MatchSummary[]>([]);
   const [balls, setBalls] = useState<BallEvent[]>(() => {
     try {
       const raw = localStorage.getItem(CACHE_BALLS_KEY);
@@ -151,8 +151,7 @@ export function App() {
 
       if (matchesRes.ok) {
         const mData = (await matchesRes.json()) as { matches: MatchSummary[] };
-        const demo = mData.matches?.find((m) => m.id === 'demo') || mData.matches?.[0] || null;
-        setDemoMatchSummary(demo);
+        setAllMatches(mData.matches || []);
       }
       if (stateRes.ok) {
         const st = (await stateRes.json()) as MatchState;
@@ -188,9 +187,14 @@ export function App() {
   }, [matchId]);
 
   useEffect(() => {
+    setBalls([]);
+    setMessages([]);
+    setSummaries([]);
+    lastSeqRef.current = 0;
+    setLoading(true);
     void loadInitial();
     void fetchMyPredictions(token);
-  }, [loadInitial, fetchMyPredictions, token]);
+  }, [matchId, loadInitial, fetchMyPredictions, token]);
 
   // WebSocket with reconnect & seq replay
   useEffect(() => {
@@ -410,8 +414,8 @@ export function App() {
 
       {route.kind === 'home' && (
         <HomeView
-          demoMatch={demoMatchSummary}
-          onWatchDemo={() => navigate('/matches/demo')}
+          matches={allMatches}
+          onSelectMatch={(id) => navigate(`/matches/${id}`)}
           onNavigate={navigate}
         />
       )}
@@ -639,6 +643,7 @@ export function App() {
       <AdminDrawer
         open={adminDrawerOpen}
         matchId={matchId}
+        matchSource={matchState?.match.source || (matchId === 'demo' ? 'simulator' : 'sportmonks')}
         token={token}
         onClose={() => setAdminDrawerOpen(false)}
       />

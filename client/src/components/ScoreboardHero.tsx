@@ -42,11 +42,16 @@ export const ScoreboardHero: React.FC<ScoreboardHeroProps> = ({ matchState, ball
         aria-label="Live match scoreboard"
         className="md:col-span-7 scoreboard-gradient rounded-[20px] p-4 sm:p-5 text-[#101522] shadow-xl min-w-0"
       >
-        <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5B65] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-            {match.status === 'live' ? 'LIVE' : match.status.toUpperCase()}
-          </span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5B65] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+              {match.status === 'live' ? 'LIVE' : match.status.toUpperCase()}
+            </span>
+            <span className="rounded-full bg-[#101522] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#B5F34D]">
+              {match.source === 'sportmonks' ? 'REAL MATCH' : 'DEMO MATCH'}
+            </span>
+          </div>
           <span className="text-xs font-bold text-[#101522]/80">
             {scoreboard.innings === 1 ? '1st Innings' : '2nd Innings'} · {match.format}
           </span>
