@@ -289,7 +289,11 @@ export function createApp() {
   // Full match state (scoreboard, batters, bowlers, nextOverToPredict)
   app.get('/api/matches/:id', async (req, res) => {
     try {
-      const state = await computeMatchState(req.params.id);
+      const matchId = String(req.params.id);
+      if (matchId.startsWith('apish-')) {
+        await matchIngestionService.ensureMatchSyncedOnDemand(matchId);
+      }
+      const state = await computeMatchState(matchId);
       if (!state) {
         res.status(404).json({ error: 'Match not found' });
         return;
