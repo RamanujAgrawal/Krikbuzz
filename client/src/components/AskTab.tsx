@@ -47,8 +47,8 @@ export const AskTab: React.FC<AskTabProps> = ({ matchId }) => {
         answerText
       );
       setHistory((prev) => [
-        { id: Date.now(), question: trimmed, answer: answerText, isRefusal },
         ...prev,
+        { id: Date.now(), question: trimmed, answer: answerText, isRefusal },
       ]);
       setQuestion('');
     } catch {
@@ -58,32 +58,50 @@ export const AskTab: React.FC<AskTabProps> = ({ matchId }) => {
     }
   }
 
+  const recognitionRef = React.useRef<{ stop: () => void } | null>(null);
+  const historyContainerRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (historyContainerRef.current) {
+      historyContainerRef.current.scrollTop = historyContainerRef.current.scrollHeight;
+    }
+  }, [history, loading]);
+
   function handleVoiceInput() {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+
     const win = window as unknown as {
       SpeechRecognition?: new () => {
         lang: string;
         interimResults: boolean;
         onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-        onerror: () => void;
+        onerror: (e: { error?: string }) => void;
         onend: () => void;
         start: () => void;
+        stop: () => void;
       };
       webkitSpeechRecognition?: new () => {
         lang: string;
         interimResults: boolean;
         onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-        onerror: () => void;
+        onerror: (e: { error?: string }) => void;
         onend: () => void;
         start: () => void;
+        stop: () => void;
       };
     };
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setError('Voice input is not supported in this browser.');
+      setError('Voice input is not supported in this browser. Try Chrome or Edge.');
       return;
     }
     setError(null);
     const recognition = new SpeechRec();
+    recognitionRef.current = recognition;
     recognition.lang = 'en-US';
     recognition.interimResults = false;
     setListening(true);
@@ -94,12 +112,31 @@ export const AskTab: React.FC<AskTabProps> = ({ matchId }) => {
         void submitQuestion(transcript);
       }
     };
-    recognition.onerror = () => {
+    recognition.onerror = (event) => {
       setListening(false);
-      setError('Voice recognition failed. Please type your question.');
+      const code = event?.error;
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        setError('Microphone access is blocked in this browser/panel. Allow mic permission or open in Chrome.');
+      } else if (code === 'audio-capture') {
+        setError('No microphone detected on this device.');
+      } else if (code === 'no-speech') {
+        setError('No speech detected. Tap the mic and speak again.');
+      } else if (code === 'network') {
+        setError('Browser speech service unavailable here. Try Chrome or type your question.');
+      } else {
+        setError('Voice recognition failed. Please type your question.');
+      }
     };
-    recognition.onend = () => setListening(false);
-    recognition.start();
+    recognition.onend = () => {
+      recognitionRef.current = null;
+      setListening(false);
+    };
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+      setError('Could not start voice recognition.');
+    }
   }
 
   return (
@@ -135,8 +172,11 @@ export const AskTab: React.FC<AskTabProps> = ({ matchId }) => {
       </div>
 
       {/* History */}
-      <div className="space-y-2.5 max-h-[260px] overflow-y-auto" aria-live="polite">
-        {loading && <div className="h-16 animate-pulse rounded-2xl bg-[#20283A]" />}
+      <div
+        ref={historyContainerRef}
+        className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1"
+        aria-live="polite"
+      >
         {history.map((item) => (
           <article key={item.id} className="space-y-1.5">
             <div className="ml-auto max-w-[85%] rounded-2xl bg-[#54D4E8]/15 px-3 py-2 text-xs text-[#F5F7FA]">
@@ -150,6 +190,7 @@ export const AskTab: React.FC<AskTabProps> = ({ matchId }) => {
             </div>
           </article>
         ))}
+        {loading && <div className="h-16 animate-pulse rounded-2xl bg-[#20283A]" />}
       </div>
 
       {error && (
